@@ -88,6 +88,9 @@ export function Transactions() {
   const [serviceTypeFilter, setServiceTypeFilter] = useState('all');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [subaccountFilter, setSubaccountFilter] = useState('all');
+  // Booked by filter (navigation spec §7) — desktop column + filter; not
+  // shown on mobile cards (avoid unnecessary attribution labels there).
+  const [bookedByFilter, setBookedByFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Service-backed data
@@ -145,10 +148,12 @@ export function Transactions() {
     const serviceOk = serviceTypeFilter === 'all' || d.serviceType === serviceTypeFilter;
     const sourceOk = sourceFilter === 'all' || d.sourceType === sourceFilter;
     const subOk    = subaccountFilter === 'all' || d.subaccount === subaccountFilter;
+    const bookedByOk = bookedByFilter === 'all' || d.bookedBy === bookedByFilter;
     // Hide On-Demand rows unless the current scope has the OD add-on enabled.
     const odOk     = odEnabledForScope || d.serviceType !== 'on_demand';
-    return searchOk && statusOk && serviceOk && sourceOk && subOk && odOk;
+    return searchOk && statusOk && serviceOk && sourceOk && subOk && bookedByOk && odOk;
   });
+  const bookedByOptions = [...new Set(allDeliveries.map((d) => d.bookedBy))].sort();
 
   return (
     <div className="p-6 space-y-6">
@@ -269,70 +274,117 @@ export function Transactions() {
                   ))}
                 </Select>
               </div>
+              <div className="w-full sm:w-[160px] flex-shrink-0">
+                <Select value={bookedByFilter} onChange={(e) => setBookedByFilter(e.target.value)}>
+                  <option value="all">All Booked by</option>
+                  {bookedByOptions.map((name) => (
+                    <option key={name} value={name}>{name}</option>
+                  ))}
+                </Select>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
-            {/* Cells stay single-line so the wide table scrolls cleanly on mobile
-                instead of wrapping identifiers; desktop has room so it's unchanged. */}
-            <Table className="[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Tracking Number</TableHead>
-                  <TableHead>Recipient</TableHead>
-                  <TableHead>Destination</TableHead>
-                  {mainView && <TableHead>Subaccount</TableHead>}
-                  <TableHead>Source</TableHead>
-                  <TableHead>Service Type</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.length === 0 ? (
+            {/* Desktop/tablet: full table, incl. the Booked by column (spec §7).
+                Cells stay single-line so the wide table scrolls cleanly instead
+                of wrapping identifiers. */}
+            <div className="hidden md:block">
+              <Table className="[&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={mainView ? 9 : 8} className="text-center py-8 text-gray-400 text-sm">
-                      No transactions match your search or filters.
-                    </TableCell>
+                    <TableHead>Tracking Number</TableHead>
+                    <TableHead>Recipient</TableHead>
+                    <TableHead>Destination</TableHead>
+                    {mainView && <TableHead>Subaccount</TableHead>}
+                    <TableHead>Source</TableHead>
+                    <TableHead>Service Type</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Booked by</TableHead>
+                    <TableHead>Actions</TableHead>
                   </TableRow>
-                ) : filtered.map((delivery) => (
-                  <TableRow
-                    key={delivery.tracking}
-                    className="cursor-pointer hover:bg-gray-50 transition-colors"
-                    onClick={() => navigate(`/dashboard/transactions/${delivery.tracking}`)}
-                  >
-                    <TableCell className="font-medium">{delivery.tracking}</TableCell>
-                    <TableCell>{delivery.recipient}</TableCell>
-                    <TableCell>{delivery.destination}</TableCell>
-                    {mainView && (
-                      <TableCell>
-                        <span className="text-sm font-medium text-gray-700">
-                          {subaccountDisplayLabel(delivery)}
-                        </span>
+                </TableHeader>
+                <TableBody>
+                  {filtered.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={mainView ? 10 : 9} className="text-center py-8 text-gray-400 text-sm">
+                        No transactions match your search or filters.
                       </TableCell>
-                    )}
-                    <TableCell>
-                      <span className="text-sm text-gray-600">{sourceTypeLabel(delivery)}</span>
-                    </TableCell>
-                    <TableCell>
+                    </TableRow>
+                  ) : filtered.map((delivery) => (
+                    <TableRow
+                      key={delivery.tracking}
+                      className="cursor-pointer hover:bg-gray-50 transition-colors"
+                      onClick={() => navigate(`/dashboard/transactions/${delivery.tracking}`)}
+                    >
+                      <TableCell className="font-medium">{delivery.tracking}</TableCell>
+                      <TableCell>{delivery.recipient}</TableCell>
+                      <TableCell>{delivery.destination}</TableCell>
+                      {mainView && (
+                        <TableCell>
+                          <span className="text-sm font-medium text-gray-700">
+                            {subaccountDisplayLabel(delivery)}
+                          </span>
+                        </TableCell>
+                      )}
+                      <TableCell>
+                        <span className="text-sm text-gray-600">{sourceTypeLabel(delivery)}</span>
+                      </TableCell>
+                      <TableCell>
+                        <ServiceTypeBadge serviceType={delivery.serviceType} />
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={statusConfig[delivery.status].variant}>
+                          {statusConfig[delivery.status].label}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-gray-600">{delivery.date}</TableCell>
+                      <TableCell className="text-gray-600">{delivery.bookedBy}</TableCell>
+                      <TableCell>
+                        <Button variant="ghost" size="sm">
+                          <IconEye className="w-4 h-4" />
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+
+            {/* Mobile: card list — no Booked by here (spec §7: avoid unnecessary
+                attribution labels on every mobile transaction card). */}
+            <div className="md:hidden space-y-3">
+              {filtered.length === 0 ? (
+                <p className="text-center py-8 text-gray-400 text-sm">No transactions match your search or filters.</p>
+              ) : filtered.map((delivery) => (
+                <button
+                  key={delivery.tracking}
+                  onClick={() => navigate(`/dashboard/transactions/${delivery.tracking}`)}
+                  className="w-full text-left rounded-lg border border-gray-200 p-4 hover:bg-gray-50 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-medium text-gray-900 text-sm truncate">{delivery.tracking}</p>
+                      <p className="text-sm text-gray-600 mt-0.5 truncate">{delivery.recipient}</p>
+                      <p className="text-xs text-gray-400 mt-0.5 truncate">{delivery.destination}</p>
+                    </div>
+                    <Badge variant={statusConfig[delivery.status].variant} className="flex-shrink-0">
+                      {statusConfig[delivery.status].label}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between mt-3 pt-3 border-t border-gray-100">
+                    <div className="flex items-center gap-2">
                       <ServiceTypeBadge serviceType={delivery.serviceType} />
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={statusConfig[delivery.status].variant}>
-                        {statusConfig[delivery.status].label}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-gray-600">{delivery.date}</TableCell>
-                    <TableCell>
-                      <Button variant="ghost" size="sm">
-                        <IconEye className="w-4 h-4" />
-                        View
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+                      {mainView && (
+                        <span className="text-xs text-gray-500">{subaccountDisplayLabel(delivery)}</span>
+                      )}
+                    </div>
+                    <span className="text-xs text-gray-400">{delivery.date}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
 
             <Pagination
               className="mt-6 border-t border-gray-200 pt-6"

@@ -198,6 +198,7 @@ function buildTransactionsFromBulkBatch(record: UploadRecord): Transaction[] {
     accountScope: record.accountType,
     sourceType: 'bulk_upload',
     bookingMethod: record.source === 'spreadsheet' ? 'bulk_in_app_spreadsheet' : 'bulk_template_upload',
+    createdBy: record.createdBy,
   };
   // Anchored to the same mock "today" the rest of the app uses (see
   // storefrontOrders.ts's nowStamp) so freshly-booked rows sort as most recent.
@@ -217,6 +218,8 @@ function buildTransactionsFromBulkBatch(record: UploadRecord): Transaction[] {
       subaccount: record.accountName,
       source: 'bulk_upload',
       attribution,
+      lastUpdatedBy: attribution.createdBy ?? 'GGX Operations',
+      lastUpdatedAt: date,
       createdAt: date,
       pickupDate: date,
       deliveryDate: '—',
@@ -257,6 +260,7 @@ function toSummary(t: Transaction): TransactionSummary {
     source: t.source,
     shopifyStoreName: t.shopifyStoreName,
     sourceType: t.attribution.sourceType,
+    bookedBy: t.attribution.createdBy ?? 'Unknown',
   };
 }
 
@@ -811,6 +815,10 @@ function fillerBatchRowAt(
     subaccount: group.batch.accountName ?? '—',
     source: 'bulk_upload',
     sourceType: 'bulk_upload',
+    // Filler rows pad out a batch to its reported count and have no unique
+    // per-row creator in this mock — generic label, consistent with their
+    // 'bulk_upload' source.
+    bookedBy: 'Bulk Upload',
   };
 }
 
@@ -843,6 +851,8 @@ function fillerRowToTransaction(
     subaccount: summary.subaccount,
     source: 'bulk_upload',
     attribution,
+    lastUpdatedBy: 'GGX Operations',
+    lastUpdatedAt: summary.date,
     createdAt: summary.date,
     pickupDate: summary.date,
     deliveryDate: summary.status === 'delivered' ? summary.date : '—',

@@ -336,7 +336,12 @@ export function buildTransactionFromOrder(order: StorefrontOrder): Transaction |
       sourceType,
       bookingMethod,
       connectedStore: order.storeName,
+      // Self-serve storefront checkout — no internal Owner/Manager booked
+      // this; attributed to the storefront itself for the Booked-by column.
+      createdBy: `${order.storeName} (Storefront)`,
     },
+    lastUpdatedBy: status === 'pending' ? `${order.storeName} (Storefront)` : 'GGX Operations',
+    lastUpdatedAt: nowStamp(),
     createdAt: order.placedAt,
     pickupDate: nowStamp(),
     deliveryDate: status === 'delivered' ? nowStamp() : '—',

@@ -262,6 +262,10 @@ function feesFor(codAmount: number): Transaction['fees'] {
   };
 }
 
+// Ops-driven statuses reflect a status update, not the original booking
+// actor — same rule as the Business+ mapper (`lib/omsOrderMapper.ts`).
+const OPS_DRIVEN_STATUSES = new Set<Status>(['in-transit', 'delivered', 'failed', 'returned']);
+
 export const basicTransactions: Transaction[] = ROWS.map((r) => ({
   trackingNumber: r.trackingNumber,
   destination: r.destination,
@@ -277,6 +281,8 @@ export const basicTransactions: Transaction[] = ROWS.map((r) => ({
     bookingMethod: r.bookingMethod,
     createdBy: 'Jamie Cruz',
   },
+  lastUpdatedBy: OPS_DRIVEN_STATUSES.has(r.status) ? 'GGX Operations' : 'Jamie Cruz',
+  lastUpdatedAt: r.events[0]?.date ?? r.createdAt,
   createdAt: r.createdAt,
   pickupDate: r.pickupDate,
   deliveryDate: r.deliveryDate,

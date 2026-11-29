@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../co
 import { Button } from '../components/ui/Button';
 import { useSubAccounts } from '../contexts/SubAccountContext';
 import { useAuth } from '../contexts/AuthContext';
+import { isOwner as checkIsOwner } from '../hooks/useOwner';
 import { BasicKycModal } from '../components/basic-account/BasicKycModal';
 import { getKycProfile, hasCompletedKyc, resetKycProfile, type BasicKycProfile } from '../lib/basicKycProfile';
 
@@ -13,6 +14,9 @@ export function Settings() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const isBasic = user?.accountSegment === 'basic';
+  // Enabling Subaccounts is a feature-activation action — Owner-only
+  // (navigation spec §3), same as Account Add-ons activation.
+  const isOwner = checkIsOwner(user);
   const accountId = user?.accountId ?? 'basic-guest';
   const [kycProfile, setKycProfile] = useState<BasicKycProfile>(() => getKycProfile(accountId));
   const [kycModalOpen, setKycModalOpen] = useState(false);
@@ -119,8 +123,9 @@ export function Settings() {
           variant="destructive"
         />
 
-        {/* Subaccounts is a Business+-only hierarchy concept — never offered to a Basic account. */}
-        {!subAccountsEnabled && !isBasic && (
+        {/* Subaccounts is a Business+-only hierarchy concept — never offered to a
+            Basic account. Enabling it is feature activation, so it's Owner-only. */}
+        {!subAccountsEnabled && !isBasic && isOwner && (
           <Card className="border-blue-200 bg-blue-50">
             <CardHeader>
               <div className="flex items-start gap-4">

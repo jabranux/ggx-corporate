@@ -3,6 +3,8 @@ import { getAccountIdByName } from '../data/accounts';
 import { loadState, saveState } from '../lib/storage';
 import { setRuntimeSubaccounts } from '../data/runtimeAccounts';
 import type { MockSubaccount } from '../data/mock/accounts.mock';
+import { useAuth } from './AuthContext';
+import { getUsers } from '../data/users';
 
 /**
  * Mirror the context's subaccount list into the synchronous runtime store so
@@ -64,6 +66,17 @@ interface SubAccountContextType {
   /** Stable canonical id for the active account ('main' or a subaccount id). */
   getCurrentAccountId: () => string;
   isMainAccountView: () => boolean;
+  /**
+   * For a logged-in Manager: the full set of account ids (canonical
+   * Subaccount ids) they have Account Access to — from
+   * `data/users.ts`'s `AppUser.subaccounts`, which already supports a
+   * Manager assigned to more than one (navigation spec §6). Empty for an
+   * Owner or a Basic session, where it's unused. A Manager switches among
+   * these the same way an Owner switches among all subaccounts — see
+   * RootLayout's account switcher, which filters `accountOptions` to this
+   * set for a Manager.
+   */
+  managerAssignedAccountIds: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -156,6 +169,29 @@ export function SubAccountProvider({ children }: { children: ReactNode }) {
     saveState('subaccount', { subAccountsEnabled, mainAccount, subAccounts, currentAccount });
   }, [subAccountsEnabled, mainAccount, subAccounts, currentAccount]);
 
+  // A Manager's assigned accounts come from Account Access
+  // (`data/users.ts`'s `AppUser.subaccounts`), matched by email — the same
+  // identity space Users & Permissions / Account Access read and write.
+  // Synchronous: `getUsers()` is a plain in-memory read, same as this file's
+  // other data/* reads.
+  const { user } = useAuth();
+  const isManagerSession = user?.role === 'manager' && user.accountSegment === 'business_plus';
+  const managerAssignedAccountIds = isManagerSession
+    ? getUsers().find((u) => u.email.toLowerCase() === user!.email.toLowerCase())?.subaccounts ?? [user!.accountId]
+    : [];
+
+  // A Manager can only be on one of their assigned accounts (which may or
+  // may not include 'main' — see `AuthUser.accountId`'s docblock) — correct
+  // a stale `currentAccount` (e.g. an account since unassigned) rather than
+  // leaving them stuck on a view they have no access to.
+  useEffect(() => {
+    if (!isManagerSession || managerAssignedAccountIds.length === 0) return;
+    if (!managerAssignedAccountIds.includes(currentAccount)) {
+      setCurrentAccount(managerAssignedAccountIds[0]);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isManagerSession, currentAccount, managerAssignedAccountIds.join(',')]);
+
   /**
    * Enable subaccounts. Always seeds DEMO_SUBACCOUNTS regardless of the
    * firstSubAccount argument (kept for call-site backwards compat).
@@ -203,6 +239,7 @@ export function SubAccountProvider({ children }: { children: ReactNode }) {
         getCurrentAccountName,
         getCurrentAccountId,
         isMainAccountView,
+        managerAssignedAccountIds,
       }}
     >
       {children}

@@ -7,6 +7,7 @@ import {
   IconChevronDown, IconUserCircle, IconLogout, IconUser,
   IconLock, IconAdjustmentsHorizontal, IconHelpCircle, IconFileText, IconShieldLock,
 } from '@tabler/icons-react';
+import { isOwner as checkIsOwner } from '../hooks/useOwner';
 import { cn } from '../lib/utils';
 import { ConfirmDialog } from '../components/ui/Dialog';
 import { useAuth } from '../contexts/AuthContext';
@@ -32,7 +33,13 @@ interface NavGroup {
  * a dedicated structure — not the Business+ nav arrays — since Basic's
  * feature set and groupings are genuinely different.
  */
-function buildBasicNavigation(commerceChildren: NavChild[]): (NavChild & { standalone: true } | NavGroup)[] {
+/**
+ * `isOwner` gates Finance, Rewards & Savings, and Account Access — Basic had
+ * no role gating at all before Account Access made it multi-user (plan's
+ * architecture note #1); these are financial-adjacent or admin-only, not in
+ * the Manager allow-list (navigation spec §3).
+ */
+function buildBasicNavigation(commerceChildren: NavChild[], isOwner: boolean): (NavChild & { standalone: true } | NavGroup)[] {
   const groups: (NavChild & { standalone: true } | NavGroup)[] = [
     { name: 'Dashboard', href: '/dashboard', icon: IconLayoutDashboard, standalone: true },
     { name: 'Shipments', children: [
@@ -42,17 +49,18 @@ function buildBasicNavigation(commerceChildren: NavChild[]): (NavChild & { stand
     { name: 'Support & Requests', children: [
       { name: 'Support Tickets', href: '/dashboard/support-tickets', icon: IconMessage },
     ] },
-    { name: 'Finance', children: [
+    ...(isOwner ? [{ name: 'Finance', children: [
       { name: 'Earnings', href: '/dashboard/basic-earnings', icon: IconWallet },
       { name: 'Payout Settings', href: '/dashboard/payout-settings', icon: IconBuildingBank },
-    ] },
-    { name: 'Rewards & Savings', children: [
+    ] }] : []),
+    ...(isOwner ? [{ name: 'Rewards & Savings', children: [
       { name: 'Rewards', href: '/dashboard/rewards', icon: IconGift },
       { name: 'Vouchers', href: '/dashboard/vouchers', icon: IconTicket },
       { name: 'Referrals', href: '/dashboard/referrals', icon: IconUserPlus },
       { name: 'Sulit Bundles', href: '/dashboard/sulit-bundles', icon: IconTag },
-    ] },
+    ] }] : []),
     { name: 'Account Management', children: [
+      ...(isOwner ? [{ name: 'Account Access', href: '/dashboard/account-access', icon: IconUserPlus }] : []),
       { name: 'Address Book', href: '/dashboard/address-book', icon: IconMapPin },
       { name: 'Account Add-ons', href: '/dashboard/account-add-ons', icon: IconApps },
     ] },
@@ -121,7 +129,8 @@ export function BasicCorporateLayout() {
   // never show a Commerce group for Basic, even if a feature flag is
   // somehow set, until that backend gap is closed.
   const commerceChildren: NavChild[] = [];
-  const navigation = buildBasicNavigation(commerceChildren);
+  const isOwner = checkIsOwner(user);
+  const navigation = buildBasicNavigation(commerceChildren, isOwner);
 
   const displayName = user?.name ?? 'Basic Account';
   const displayEmail = user?.email ?? '';
@@ -298,6 +307,15 @@ export function BasicCorporateLayout() {
                         <IconAdjustmentsHorizontal className="w-4 h-4 text-gray-400 flex-shrink-0" />
                         Preferences
                       </button>
+                      {isOwner && (
+                        <button
+                          onClick={() => { setAccountMenuOpen(false); navigate('/dashboard/account-access'); }}
+                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                        >
+                          <IconUserPlus className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                          Account Access
+                        </button>
+                      )}
                     </div>
                     <div className="border-t border-gray-100 py-1">
                       <p className="px-4 pt-1.5 pb-1 text-xs font-semibold text-gray-400 uppercase tracking-wider">Help & Information</p>
@@ -375,6 +393,7 @@ export function BasicCorporateLayout() {
         displayEmail={displayEmail}
         moreServices={commerceChildren}
         onLogout={() => setShowLogoutConfirm(true)}
+        isOwner={isOwner}
       />
 
       <ConfirmDialog

@@ -151,6 +151,42 @@ export async function quickLoginMockUser(scope: 'main' | 'subaccount' | 'basic')
   return handleLoginResponse(res, 'Quick Login failed. Please try again or sign in manually.');
 }
 
+export interface AcceptInvitationNewUserPayload {
+  email: string;
+  password: string;
+  name: string;
+  accountId: string;
+  accountName: string;
+  accountSegment: 'basic' | 'business_plus';
+}
+
+/**
+ * Register a real demo login for a brand-new user who just accepted an
+ * Account Access invitation, and sign them in. `POST /api/auth/accept-
+ * invitation` mints the same signed `ggx_session` cookie `loginMockUser`
+ * does — see that endpoint's docblock for what it does and does not verify
+ * server-side.
+ */
+export async function acceptInvitationAndLogin(
+  payload: AcceptInvitationNewUserPayload
+): Promise<LoginResult> {
+  let res: Response;
+  try {
+    res = await fetch('/api/auth/accept-invitation', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return { success: false, user: null, error: 'Unable to reach the server. Try again.' };
+  }
+  if (res.status === 409) {
+    const data = await res.json().catch(() => null);
+    return { success: false, user: null, error: data?.error ?? 'An account with this email already exists.' };
+  }
+  return handleLoginResponse(res, 'Could not accept the invitation. Try again.');
+}
+
 /** Clear the current session, both the server-verified cookie and the local
  * UI-display state. Clears local state even if the network call fails, so
  * the UI always reflects signed-out. */

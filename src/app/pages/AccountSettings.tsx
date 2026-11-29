@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { IconEdit, IconCheck, IconLoader2 } from '@tabler/icons-react';
 import { Dialog } from '../components/ui/Dialog';
@@ -9,6 +9,11 @@ import { Switch } from '../components/ui/Switch';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/Tabs';
 import { AddressDisplayCard } from '../components/AddressDisplayCard';
 import type { Address } from '../components/AddressBook';
+import { useAuth } from '../contexts/AuthContext';
+import {
+  getNotificationPreferences, saveNotificationPreferences, DEFAULT_NOTIFICATION_PREFERENCES,
+  type NotificationPreferences,
+} from '../services/notificationPreferencesService';
 
 type AccountSettingsTab = 'profile' | 'security' | 'preferences';
 
@@ -44,14 +49,22 @@ export function AccountSettings() {
     ? (tabParam as AccountSettingsTab)
     : 'profile';
 
+  const { user } = useAuth();
+  const userKey = user?.email ?? 'anonymous';
+
   const [savingAccount, setSavingAccount] = useState(false);
   const [savedAccount, setSavedAccount] = useState(false);
   const [savingPrefs, setSavingPrefs] = useState(false);
   const [savedPrefs, setSavedPrefs] = useState(false);
-  // Notification preferences as toggles (local demo state).
-  const [notifPrefs, setNotifPrefs] = useState<Record<string, boolean>>({
-    delivery: true, billing: true, weekly: true, marketing: false,
-  });
+  // Notification preferences — personal to this user (navigation spec §9),
+  // persisted via notificationPreferencesService (previously local-only
+  // state with a faked save and no persistence at all).
+  const [notifPrefs, setNotifPrefs] = useState<NotificationPreferences>(DEFAULT_NOTIFICATION_PREFERENCES);
+  useEffect(() => {
+    let cancelled = false;
+    getNotificationPreferences(userKey).then((prefs) => { if (!cancelled) setNotifPrefs(prefs); });
+    return () => { cancelled = true; };
+  }, [userKey]);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [passwordForm, setPasswordForm] = useState({ current: '', next: '', confirm: '' });
   const [passwordSaved, setPasswordSaved] = useState(false);
@@ -66,7 +79,7 @@ export function AccountSettings() {
 
   const handleSavePrefs = async () => {
     setSavingPrefs(true);
-    await new Promise((r) => setTimeout(r, 600));
+    await saveNotificationPreferences(userKey, notifPrefs);
     setSavingPrefs(false);
     setSavedPrefs(true);
     setTimeout(() => setSavedPrefs(false), 3000);
@@ -172,12 +185,14 @@ export function AccountSettings() {
               <CardDescription>Manage email and notification preferences</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
-              {[
-                { id: 'delivery', label: 'Delivery status updates' },
-                { id: 'billing', label: 'Billing and invoice notifications' },
-                { id: 'weekly', label: 'Weekly summary reports' },
-                { id: 'marketing', label: 'Marketing and promotional emails' },
-              ].map((item) => {
+              {(
+                [
+                  { id: 'delivery', label: 'Delivery status updates' },
+                  { id: 'billing', label: 'Billing and invoice notifications' },
+                  { id: 'weekly', label: 'Weekly summary reports' },
+                  { id: 'marketing', label: 'Marketing and promotional emails' },
+                ] as const
+              ).map((item) => {
                 const on = notifPrefs[item.id];
                 return (
                   <div key={item.id} className="flex items-center justify-between gap-3">

@@ -39,6 +39,8 @@ export function buildJourneyEditFixtureTransaction(): Transaction {
       bookingMethod: 'single_booking',
       createdBy: 'Max Rodriguez',
     },
+    lastUpdatedBy: 'Max Rodriguez',
+    lastUpdatedAt: '2026-08-18 09:20 AM',
     createdAt: '2026-08-18 09:15 AM',
     pickupDate: '2026-08-19',
     deliveryDate: '2026-08-21 (estimated)',

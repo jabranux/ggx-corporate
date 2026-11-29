@@ -3,6 +3,94 @@
 > Lightweight resume/checkpoint file. Detailed June 2026 history was archived to
 > `docs/archive/session_log_2026-06.md`.
 
+## Account Access, roles, transaction attribution/activity log, notifications (2026-11-30)
+
+Implemented, in one pass, the full navigation/permissions spec covering: Account
+Access as a standalone feature (separate from Subaccounts), Owner/Manager
+permission enforcement across Basic and Business+, multi-account Manager
+support, transaction "Booked by" attribution + a new Transaction Activity Log,
+and a reworked Notification Center (per-user read state, independent account
+filter). Verified via `npm run typecheck` (clean), `vite build` (clean), and
+extensive manual testing in the dev preview (both tiers × both roles × with/
+without Subaccounts).
+
+- **Account Access (new)** — `pages/AccountAccess.tsx` (route
+  `/dashboard/account-access`, `AdminRoute`-gated, shared by Basic +
+  Business+), `services/accountAccessService.ts`, identity stores
+  `data/users.ts` (Business+, extended with `AccessStatus`/invite fields) and
+  new `data/basicUsers.ts` (Basic's own, deliberately separate — see its
+  docblock). Invite-by-email only; account assignment only shown when
+  Subaccounts is enabled; Active/Pending/Expired states with
+  resend/cancel/revoke actions. No real email is sent — the invite page shows
+  a copyable `/invite/:token` link directly (and a "Copy link" action on
+  Pending/Expired rows).
+- **Invitation acceptance (new)** — public route `/invite/:token` →
+  `pages/AcceptInvitation.tsx`. New-user branch collects name + password and
+  calls a new `POST /api/auth/accept-invitation` (added to
+  `api/auth/[action].ts`), which registers a real demo login
+  (`api/_lib/demoUsers.ts`'s `DEMO_USERS` is now mutable — see that file's
+  docblock for the trust tradeoff this implies) and mints a session the same
+  way `/api/auth/login` does. Existing-user branch signs in with real
+  credentials, then attaches the assignment.
+- **Role/permission enforcement** — new `hooks/useOwner.ts` (`isOwner`/
+  `useIsOwner`, a thin wrapper over the existing `role === 'admin'` check — no
+  rename of the underlying key, only UI copy says "Owner"). Basic gained
+  Owner-only route gating for the first time (`routes.tsx`:
+  `basic-earnings`/`payout-settings`/`rewards`/`vouchers`/`referrals`/
+  `sulit-bundles` now wrapped in `AdminRoute`) — previously ungated since
+  Basic was always single-user. `services/businessModulesService.ts`'s
+  activation-blocking now applies to ALL add-on activation (was previously
+  account-level-only), consistent with Managers never being allowed to
+  activate anything.
+- **Multi-account Manager support** — `data/users.ts`'s `AppUser.subaccounts`
+  (already multi-capable) is now wired into `SubAccountContext` (new
+  `managerAssignedAccountIds`, a correction effect keeping `currentAccount`
+  valid for a Manager) and `useScopedAccountId`/`useNotificationViewer`, so a
+  Manager assigned to several accounts gets the same account switcher an
+  Owner uses, scoped to just their assignments. Fixed several places that
+  read `user.accountId`/`user.accountName` directly (a Manager's static
+  login-time account) instead of the live switched scope —
+  `Dashboard.tsx`'s "Manager View" banner, `BulkUploader.tsx`/
+  `BulkSpreadsheet.tsx`'s upload account tagging, `OperationsRequests.tsx`'s
+  subaccount resolution — all now follow `SubAccountContext.currentAccount`.
+- **Transaction attribution** — `Transaction`/`TransactionSummary` gained
+  `lastUpdatedBy`/`lastUpdatedAt` (`bookedBy` on the summary). Booked-by now
+  backfilled for the whole seed (`lib/omsOrderMapper.ts`'s deterministic
+  per-subaccount name pool) instead of one hardcoded name. New "Booked by"
+  filter + desktop-only column on `Transactions.tsx`, plus its first mobile
+  card list (none existed before — the page was a single scrolling table).
+- **Transaction Activity Log (new)** — `data/transactionActivity.ts` +
+  `services/transactionActivityService.ts`, generalizing
+  `data/financialSecurity.ts`'s actor/action/timestamp log shape. Mostly
+  reconstructed from existing fields (creation + timeline events) since this
+  app has no generic booking-edit flow to hook into; claim-filing and
+  cancellation (the two real mutation points on `TransactionDetails.tsx`) do
+  append live entries. New card on `TransactionDetails.tsx`, separate from
+  the Tracking Timeline.
+- **Notifications** — read state is now per-user (`data/notifications.ts`:
+  `notifReadIds:<email>` instead of one shared key) so one viewer's read
+  state never affects another's. `Notifications.tsx` gained an account-filter
+  dropdown above the category tabs, operating independently of the global
+  account switcher (an Owner drilled into one subaccount still sees every
+  account's notifications here). `services/notificationPreferencesService.ts`
+  (new) persists preferences per-user — previously local-only state with a
+  faked save and no persistence at all.
+- **Known limitations** (flagged rather than silently worked around):
+  - This repo's `.claude/launch.json` dev configs run plain `vite` (no
+    `/api/*` serverless routes), so login and invitation-acceptance can't be
+    exercised end-to-end from this preview — verified by injecting
+    `localStorage['ggx.auth']` directly instead. Needs `vercel dev` or a real
+    deployment to test the network paths.
+  - Invitations/Account Access are client-side mock state
+    (`localStorage`-persisted per browser, not a shared backend), so a link
+    can be reopened in the same browser but not literally handed to someone
+    on a different device — inherent to this app having no real backend yet.
+  - Basic's Dashboard body (`pages/basic-account/BasicHome.tsx` and friends)
+    still shows Rewards/Vouchers/Referrals/Shopify widget cards to a Basic
+    Manager even though those routes are now Owner-gated (clicking one hits
+    "Access restricted") — a minor follow-up to filter the widget list by
+    role, not a security gap.
+
 ## Navigation standardization — desktop account flyout + Basic mobile sidedrawer (2026-11-30)
 
 Standardized the desktop account flyout across Business+ (`RootLayout.tsx`) and

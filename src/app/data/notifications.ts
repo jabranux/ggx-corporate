@@ -154,16 +154,23 @@ const MOCK_NOTIFICATIONS: AppNotification[] = [
   },
 ];
 
-// Persist read-state of the seed notifications (ids marked read) so the bell
-// badge stays consistent after reload. Runtime + upload-event read-state is
-// session-scoped and not persisted (documented).
-const READ_IDS_KEY = 'notifReadIds';
-{
-  const readIds = new Set(loadState<string[]>(READ_IDS_KEY, []));
-  MOCK_NOTIFICATIONS.forEach((n) => { if (readIds.has(n.id)) n.read = true; });
+// Per-user read state (navigation spec §9: "Reading or dismissing a
+// notification must not affect another user's notification state"). A
+// notification's own `read` field is only ever the SEED DEFAULT (what ships
+// pre-read for demo purposes) — actual read/unread per viewer is tracked
+// here instead, keyed by the viewer's stable id, and overlaid onto that
+// default by `getVisibleNotifications` below.
+function perUserReadIdsKey(userKey: string): string {
+  return `notifReadIds:${userKey}`;
 }
-function persistSeedReadIds(): void {
-  saveState(READ_IDS_KEY, MOCK_NOTIFICATIONS.filter((n) => n.read).map((n) => n.id));
+function getUserReadIds(userKey: string): Set<string> {
+  return new Set(loadState<string[]>(perUserReadIdsKey(userKey), []));
+}
+function addUserReadIds(userKey: string, ids: string[]): void {
+  if (ids.length === 0) return;
+  const set = getUserReadIds(userKey);
+  ids.forEach((id) => set.add(id));
+  saveState(perUserReadIdsKey(userKey), [...set]);
 }
 
 // Runtime notifications pushed during the session (e.g. a submitted support
@@ -234,12 +241,13 @@ export function getUnreadCount(): number {
   return uploadsUnread + runtimeUnread + mockUnread;
 }
 
-/** Mark every notification read (called when the bell popover / page opens). */
+/** Mark every notification read, globally — ignores per-user state. Legacy/
+ * unused by any page today (viewer-aware callers use
+ * `markVisibleNotificationsRead` below); kept for the exported API shape. */
 export function markAllNotificationsRead(): void {
   MOCK_NOTIFICATIONS.forEach((n) => { n.read = true; });
   RUNTIME_NOTIFICATIONS.forEach((n) => { n.read = true; });
   PENDING_NOTIFICATIONS.forEach((e) => { e.read = true; });
-  persistSeedReadIds();
   persistRuntime();
 }
 
@@ -260,6 +268,24 @@ export interface NotificationViewer {
    * `parent`-scope (Main Account billing/reports) or other-subaccount items,
    * even though its role is 'admin' of its own account. */
   isBasic?: boolean;
+  /**
+   * Every account this Manager has Account Access to (navigation spec §6/
+   * §9) — distinct from `accountId`, which is just the CURRENTLY ACTIVE one
+   * (the global account switcher's selection). The Notifications page's own
+   * account filter uses this full set so a Manager assigned to several
+   * accounts can see/filter notifications from all of them without
+   * switching their current operational account. Empty/absent for an Owner
+   * or a Basic session (neither needs it).
+   */
+  assignedAccountIds?: string[];
+  /**
+   * Stable per-PERSON key (not per-account) for THIS viewer's own read/
+   * unread state and notification preferences — navigation spec §9:
+   * "Reading or dismissing a notification must not affect another user's
+   * notification state." Two different people viewing the same account
+   * (e.g. an Owner and a Manager) always get independent read state.
+   */
+  userKey: string;
 }
 
 /**
@@ -276,7 +302,10 @@ export interface NotificationViewer {
  */
 export function useNotificationViewer(): NotificationViewer {
   const { user } = useAuth();
-  const { subAccountsEnabled, currentAccount, getCurrentAccountId, getCurrentAccountName, isMainAccountView } = useSubAccounts();
+  const {
+    subAccountsEnabled, currentAccount, getCurrentAccountId, getCurrentAccountName,
+    isMainAccountView, managerAssignedAccountIds,
+  } = useSubAccounts();
 
   // A Basic account is a standalone account, never part of the Business+
   // Main/Subaccount hierarchy — it must never resolve to the 'all' sentinel
@@ -284,18 +313,23 @@ export function useNotificationViewer(): NotificationViewer {
   // global) subaccounts-enabled flag's state.
   const isBasic = user?.accountSegment === 'basic';
 
-  // Manager: scoped to their assigned subaccount id (from the auth session).
-  // Admin: 'all' at parent/main view, otherwise the drilled-into subaccount id.
+  // Manager: scoped to their currently-active assigned account (from
+  // SubAccountContext, which keeps this valid for a multi-account Manager —
+  // see `managerAssignedAccountIds`). Admin: 'all' at parent/main view,
+  // otherwise the drilled-into subaccount id.
   const isAll = !isBasic && (!subAccountsEnabled || isMainAccountView() || currentAccount === 'main');
   const role = user?.role === 'manager' ? 'manager' : 'admin';
+  const isManagerViewer = role === 'manager' && !isBasic;
   const accountId =
     isBasic ? (user?.accountId ?? '')
-    : role === 'manager' ? (user?.accountId ?? '')
+    : isManagerViewer ? (getCurrentAccountId() || user?.accountId || '')
     : isAll ? 'all' : getCurrentAccountId();
   const accountName =
     isBasic ? (user?.accountName ?? '')
-    : role === 'manager' ? (user?.accountName ?? '')
+    : isManagerViewer ? (getCurrentAccountName() || user?.accountName || '')
     : isAll ? 'all' : getCurrentAccountName();
+  const assignedAccountIds = isManagerViewer ? managerAssignedAccountIds : undefined;
+  const userKey = user?.email ?? 'anonymous';
 
   // Memoize on the primitive scope fields so the returned object keeps a stable
   // reference across renders. Consumers use this viewer as a useEffect dependency
@@ -303,8 +337,8 @@ export function useNotificationViewer(): NotificationViewer {
   // effects every render — and since the page's effect calls setState, that
   // produces an infinite render loop that freezes the app.
   return useMemo<NotificationViewer>(
-    () => ({ role, accountId, accountName, isBasic }),
-    [role, accountId, accountName, isBasic],
+    () => ({ role, accountId, accountName, isBasic, assignedAccountIds, userKey }),
+    [role, accountId, accountName, isBasic, assignedAccountIds?.join(','), userKey],
   );
 }
 
@@ -329,14 +363,25 @@ export function isNotificationVisible(n: AppNotification, viewer: NotificationVi
     return n.accountId === viewer.accountId;
   }
 
-  // Manager: only their assigned subaccount; never parent-level items.
+  // Manager: never parent-level (financial/account-admin) items — Owner-only
+  // (navigation spec §9). Visible otherwise if the item's account is among
+  // every account this Manager has Account Access to — their FULL assigned
+  // set when known (so a multi-account Manager sees all of them, spec §6/
+  // §9), falling back to just the single currently-active account id.
   if (n.scope === 'parent') return false;
+  if (viewer.assignedAccountIds && viewer.assignedAccountIds.length > 0) {
+    return !!n.accountId && viewer.assignedAccountIds.includes(n.accountId);
+  }
   return n.accountId === viewer.accountId;
 }
 
-/** Visible notifications for the viewer (newest first). */
+/** Visible notifications for the viewer (newest first), with this viewer's
+ * own read state overlaid (navigation spec §9 — per-person, not per-account). */
 export function getVisibleNotifications(viewer: NotificationViewer): AppNotification[] {
-  return getAllNotifications().filter((n) => isNotificationVisible(n, viewer));
+  const readIds = getUserReadIds(viewer.userKey);
+  return getAllNotifications()
+    .filter((n) => isNotificationVisible(n, viewer))
+    .map((n) => (n.read || readIds.has(n.id) ? { ...n, read: true } : n));
 }
 
 /** Count of unread *visible* notifications (drives the bell badge). */
@@ -344,15 +389,14 @@ export function getVisibleUnreadCount(viewer: NotificationViewer): number {
   return getVisibleNotifications(viewer).filter((n) => !n.read).length;
 }
 
-/** Mark only the viewer's visible notifications as read. */
+/** Mark only the viewer's visible notifications as read — recorded against
+ * THIS viewer only (`userKey`), never mutating the shared notification
+ * record itself, so another viewer's read state is never affected. */
 export function markVisibleNotificationsRead(viewer: NotificationViewer): void {
-  PENDING_NOTIFICATIONS.forEach((e) => {
-    if (isNotificationVisible(uploadEventToNotification(e), viewer)) e.read = true;
-  });
-  RUNTIME_NOTIFICATIONS.forEach((n) => { if (isNotificationVisible(n, viewer)) n.read = true; });
-  MOCK_NOTIFICATIONS.forEach((n) => { if (isNotificationVisible(n, viewer)) n.read = true; });
-  persistSeedReadIds();
-  persistRuntime();
+  const visibleIds = getAllNotifications()
+    .filter((n) => isNotificationVisible(n, viewer))
+    .map((n) => n.id);
+  addUserReadIds(viewer.userKey, visibleIds);
 }
 
 /** Compact relative-time label. */

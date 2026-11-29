@@ -140,8 +140,8 @@ export function Dashboard() {
             <div className="flex items-center gap-3">
               <IconContainer icon={IconUserCircle} bg="bg-violet-100" color="text-violet-600" />
               <div className="flex-1">
-                <span className="text-sm font-semibold text-violet-900">Manager View — {user?.accountName}</span>
-                <p className="text-xs text-violet-700 mt-0.5">You are managing this subaccount. Data shown is scoped to {user?.accountName}.</p>
+                <span className="text-sm font-semibold text-violet-900">Manager View — {getCurrentAccountName()}</span>
+                <p className="text-xs text-violet-700 mt-0.5">You are managing this subaccount. Data shown is scoped to {getCurrentAccountName()}.</p>
               </div>
             </div>
           </CardContent>

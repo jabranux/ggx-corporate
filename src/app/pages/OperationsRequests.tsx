@@ -133,11 +133,12 @@ export function OperationsRequests() {
   // The currently-viewed subaccount object (null when on main or no subaccounts).
   const currentSubaccount = subAccounts.find((s) => s.id === currentAccount) ?? null;
 
-  // For managers, find their assigned subaccount by name from user.accountName
-  // (managers may have currentAccount='main' if state was inherited from an admin session).
-  const managerSubaccount: SubAccount | null = isManager && user?.accountName
-    ? (subAccounts.find((s) => s.name === user.accountName) ?? currentSubaccount)
-    : null;
+  // For managers, `currentAccount` (and so `currentSubaccount` above) is kept
+  // valid by SubAccountContext — always one of their actual assigned
+  // accounts, including after they switch between several (navigation spec
+  // §6) — so it's used directly rather than a stale name lookup off
+  // `user.accountName` (their login-time account only).
+  const managerSubaccount: SubAccount | null = isManager ? currentSubaccount : null;
 
   // The resolved "active" subaccount for scoped contexts (C, D — not A or E).
   const activeScopedSub: SubAccount | null =

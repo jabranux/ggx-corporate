@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { IconCircleCheck, IconAlertCircle } from '@tabler/icons-react';
 import { Button } from '../components/ui/Button';
@@ -6,11 +6,21 @@ import { Input } from '../components/ui/Input';
 import { Select } from '../components/ui/Select';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { useSubAccounts } from '../contexts/SubAccountContext';
+import { getUsers_, updateUserSubaccountAssignments, type AppUser } from '../services/userService';
 
 export function RequestSubAccount() {
   const navigate = useNavigate();
   const { addSubAccount, subAccounts } = useSubAccounts();
   const [step, setStep] = useState<'form' | 'success'>('form');
+
+  // Existing Managers (navigation spec §6: "Allow Owners to assign existing
+  // Managers from the Subaccount management page") — no free-text manager
+  // name/role here anymore; a Manager is assigned from Account Access, not
+  // typed in. Assignment is optional — Subaccounts can be created unassigned.
+  const [existingManagers, setExistingManagers] = useState<AppUser[]>([]);
+  useEffect(() => {
+    getUsers_().then((users) => setExistingManagers(users.filter((u) => u.role === 'Manager' && u.status !== 'revoked')));
+  }, []);
 
   const [formData, setFormData] = useState({
     businessName: '',
@@ -20,25 +30,29 @@ export function RequestSubAccount() {
     billingReference: '',
     expectedVolume: '',
     preferredStartDate: '',
-    assignedManager: '',
-    managerRole: '',
+    assignedManagerId: '',
     notes: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const assignedManager = existingManagers.find((m) => m.id === formData.assignedManagerId);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const newSubAccountId = `sub-${subAccounts.length + 1}`;
     addSubAccount({
       id: newSubAccountId,
       name: formData.businessName,
       type: 'additional',
-      assignedManager: formData.assignedManager,
+      assignedManager: assignedManager?.name ?? '',
       status: 'active',
       bookingCount: 0,
       senderName: formData.businessName,
       pickupAddress: formData.pickupAddress,
       contactNumber: '+63 917 123 4567',
     });
+    if (assignedManager) {
+      await updateUserSubaccountAssignments(assignedManager.id, [...(assignedManager.subaccounts ?? []), newSubAccountId]);
+    }
     setStep('success');
   };
 
@@ -82,7 +96,9 @@ export function RequestSubAccount() {
                   <IconCircleCheck className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
                   <div>
                     <div className="font-medium text-gray-900">Manager Assigned</div>
-                    <div className="text-sm text-gray-600">{formData.assignedManager}</div>
+                    <div className="text-sm text-gray-600">
+                      {assignedManager ? assignedManager.name : 'Not assigned yet — assign one from Account Access or Subaccounts.'}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -169,15 +185,17 @@ export function RequestSubAccount() {
               </div>
             </div>
 
-            <div className="grid md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Assigned Manager *</label>
-                <Input required value={formData.assignedManager} onChange={(e) => setFormData({ ...formData, assignedManager: e.target.value })} placeholder="Manager name" />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Manager Role</label>
-                <Input value={formData.managerRole} onChange={(e) => setFormData({ ...formData, managerRole: e.target.value })} placeholder="e.g., Operations Manager" />
-              </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1.5">Assign an existing Manager</label>
+              <Select value={formData.assignedManagerId} onChange={(e) => setFormData({ ...formData, assignedManagerId: e.target.value })}>
+                <option value="">No manager yet — assign later</option>
+                {existingManagers.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name} ({m.email})</option>
+                ))}
+              </Select>
+              <p className="text-xs text-gray-500 mt-1.5">
+                To invite a new Manager, use Account Access first, then assign them to this subaccount here or from Subaccounts.
+              </p>
             </div>
           </CardContent>
         </Card>

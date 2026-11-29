@@ -52,6 +52,8 @@ import { Shopify } from './pages/Shopify';
 import { SupportTickets } from './pages/SupportTickets';
 import { SupportTicketDetail } from './pages/SupportTicketDetail';
 import { SubAccounts } from './pages/SubAccounts';
+import { AccountAccess } from './pages/AccountAccess';
+import { AcceptInvitation } from './pages/AcceptInvitation';
 import { Settings } from './pages/Settings';
 import { AccountSettings } from './pages/AccountSettings';
 import { EnableSubAccountsIntro } from './pages/EnableSubAccounts';
@@ -161,6 +163,13 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    // Public Account Access invitation acceptance page — no ProtectedRoute
+    // (the person accepting isn't signed in yet; the token itself is the
+    // credential that scopes what they can do here).
+    path: '/invite/:token',
+    Component: AcceptInvitation,
+  },
+  {
     path: '/track',
     Component: TrackingPage,
   },
@@ -238,6 +247,9 @@ export const router = createBrowserRouter([
       { path: 'support-tickets/:id', Component: SupportTicketDetail },
       { path: 'complaints', element: <Navigate to="/dashboard/support-tickets" replace /> },
       { path: 'notifications', Component: Notifications },
+      // Account Access (navigation spec §1-§7) — Owner-only, independent of
+      // Subaccounts, available to both Basic and Business+.
+      { path: 'account-access', element: <AdminRoute><AccountAccess /></AdminRoute> },
       { path: 'advisories', element: <BusinessPlusOnlyRoute><ServiceAdvisories /></BusinessPlusOnlyRoute> },
       { path: 'settings', Component: Settings },
       { path: 'account-settings', Component: AccountSettings },
@@ -283,12 +295,18 @@ export const router = createBrowserRouter([
       // Basic-only (new GGX Basic Account experience — spec §4/§6).
       { path: 'book-delivery',         element: <BasicOnlyRoute><BookDelivery /></BasicOnlyRoute> },
       { path: 'book-delivery/success', element: <BasicOnlyRoute><BookDeliverySuccess /></BasicOnlyRoute> },
-      { path: 'basic-earnings',   element: <BasicOnlyRoute><BasicEarningsPage /></BasicOnlyRoute> },
-      { path: 'payout-settings',  element: <BasicOnlyRoute><PayoutSettingsPage /></BasicOnlyRoute> },
-      { path: 'rewards',          element: <BasicOnlyRoute><RewardsPage /></BasicOnlyRoute> },
-      { path: 'vouchers',         element: <BasicOnlyRoute><VouchersPage /></BasicOnlyRoute> },
-      { path: 'referrals',        element: <BasicOnlyRoute><ReferralsPage /></BasicOnlyRoute> },
-      { path: 'sulit-bundles',    element: <BasicOnlyRoute><SulitBundlesPage /></BasicOnlyRoute> },
+      // Owner-only (navigation spec §3: Managers cannot access Earnings/COD
+      // payout history or Payout Settings). Basic had no role gating at all
+      // before Account Access made it multi-user — see plan's architecture
+      // note #1. Rewards/Vouchers/Referrals/Sulit Bundles are financial-
+      // adjacent (store credit/payouts) and not in the Manager allow-list,
+      // so they get the same Owner-only gate.
+      { path: 'basic-earnings',   element: <AdminRoute><BasicOnlyRoute><BasicEarningsPage /></BasicOnlyRoute></AdminRoute> },
+      { path: 'payout-settings',  element: <AdminRoute><BasicOnlyRoute><PayoutSettingsPage /></BasicOnlyRoute></AdminRoute> },
+      { path: 'rewards',          element: <AdminRoute><BasicOnlyRoute><RewardsPage /></BasicOnlyRoute></AdminRoute> },
+      { path: 'vouchers',         element: <AdminRoute><BasicOnlyRoute><VouchersPage /></BasicOnlyRoute></AdminRoute> },
+      { path: 'referrals',        element: <AdminRoute><BasicOnlyRoute><ReferralsPage /></BasicOnlyRoute></AdminRoute> },
+      { path: 'sulit-bundles',    element: <AdminRoute><BasicOnlyRoute><SulitBundlesPage /></BasicOnlyRoute></AdminRoute> },
       { path: 'services',                element: <BasicOnlyRoute><BasicServiceCatalogPage /></BasicOnlyRoute> },
       { path: 'same-day-delivery',        element: <BasicOnlyRoute><SameDayDeliveryPage /></BasicOnlyRoute> },
       { path: 'basic-shopify',            element: <BasicOnlyRoute><BasicShopifyPage /></BasicOnlyRoute> },

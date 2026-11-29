@@ -83,18 +83,22 @@ export function BulkUploader() {
   const { user } = useAuth();
   const isManager = user?.role === 'manager';
 
-  // A Manager always uploads under their assigned subaccount; an Admin uploads
-  // under the active account/subaccount context.
-  const activeAccountName = isManager ? user!.accountName : getCurrentAccountName();
+  // A Manager uploads under whichever of their assigned accounts is
+  // currently active (`SubAccountContext.currentAccount` — may differ from
+  // their login-time `user.accountId` once they switch; see navigation spec
+  // §6's multi-account Manager support). An Admin uploads under the active
+  // account/subaccount context the same way.
+  const activeAccountName = isManager ? (getCurrentAccountName() || user!.accountName) : getCurrentAccountName();
 
   // Account scope captured on the upload record/notification (parent vs subaccount).
   // accountId is the canonical stable id; accountName is display only.
   const uploadAccount = isManager
-    ? { accountId: user!.accountId, accountName: user!.accountName, accountType: 'subaccount' as const }
+    ? { accountId: getCurrentAccountId() || user!.accountId, accountName: activeAccountName, accountType: 'subaccount' as const, createdBy: user!.name }
     : {
         accountId: getCurrentAccountId(),
         accountName: activeAccountName,
         accountType: (currentAccount === 'main' ? 'main' : 'subaccount') as 'main' | 'subaccount',
+        createdBy: user?.name,
       };
 
   const journey = useJourney();

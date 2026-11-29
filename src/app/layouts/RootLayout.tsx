@@ -35,6 +35,7 @@ import {
   IconDiscount2,
   IconHelpCircle,
   IconShieldLock,
+  IconUserPlus,
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { cn } from '../lib/utils';
@@ -100,6 +101,7 @@ const standardAccountNavigation: NavItem[] = [
     { name: 'Payment Settings',   href: '/dashboard/payment-settings', icon: IconCreditCard },
   ]),
   grp('Account Management', [
+    { name: 'Account Access', href: '/dashboard/account-access', icon: IconUserPlus },
     { name: 'Subaccounts',   href: '/dashboard/subaccounts',  icon: IconBuilding },
     { name: 'Address Book',  href: '/dashboard/address-book', icon: IconMapPin },
   ]),
@@ -135,6 +137,7 @@ const mainAccountNavigation: NavItem[] = [
     { name: 'Payment Settings',   href: '/dashboard/payment-settings', icon: IconCreditCard },
   ]),
   grp('Account Management', [
+    { name: 'Account Access',      href: '/dashboard/account-access',    icon: IconUserPlus },
     { name: 'Subaccounts',         href: '/dashboard/subaccounts',       icon: IconBuilding },
     { name: 'Users & Permissions', href: '/dashboard/users-permissions', icon: IconUsers },
     { name: 'Address Book',        href: '/dashboard/address-book',      icon: IconMapPin },
@@ -166,6 +169,7 @@ const subaccountNavigation: NavItem[] = [
     { name: 'Reports',   href: '/dashboard/reports',   icon: IconFileText },
   ]),
   grp('Account Management', [
+    { name: 'Account Access',  href: '/dashboard/account-access', icon: IconUserPlus },
     { name: 'Address Book',    href: '/dashboard/address-book', icon: IconMapPin },
   ]),
   grp('Integrations', [
@@ -217,10 +221,17 @@ export function RootLayout() {
     setCurrentAccount,
     getCurrentAccountName,
     isMainAccountView,
+    managerAssignedAccountIds,
   } = useSubAccounts();
 
   const { user, logout } = useAuth();
   const isManager = user?.role === 'manager';
+  // A Manager assigned to more than one account gets the same switcher an
+  // Owner uses, scoped to only their assigned accounts (navigation spec §2:
+  // "Managers assigned to multiple accounts should still have access to the
+  // account switcher").
+  const managerHasMultipleAccounts = isManager && managerAssignedAccountIds.length > 1;
+  const showAccountSwitcher = (!isManager && subAccountsEnabled) || managerHasMultipleAccounts;
 
   // Managers see only Shipments, Support & Requests, Analytics & Reports, and System.
   const navigation = isManager
@@ -423,7 +434,11 @@ export function RootLayout() {
     setSwitchAccountModalOpen(true);
   };
 
-  const accountOptions = subAccountsEnabled
+  const accountOptions = isManager
+    ? subAccounts
+        .filter((sa) => managerAssignedAccountIds.includes(sa.id))
+        .map((sa) => ({ id: sa.id, name: sa.name, type: 'Assigned account' }))
+    : subAccountsEnabled
     ? [
         { id: 'main', name: 'Main Account', type: 'Manage all accounts' },
         ...subAccounts.map((sa) => ({ id: sa.id, name: sa.name, type: 'Subaccount' })),
@@ -529,7 +544,7 @@ export function RootLayout() {
           })}
         </nav>
 
-        {subAccountsEnabled && !isManager && (
+        {showAccountSwitcher && (
           <div className="flex-shrink-0 border-t border-gray-200">
             {subaccountExpanded && (
               <div className="border-b border-gray-200 bg-gray-50/70">
@@ -589,16 +604,18 @@ export function RootLayout() {
                   )}
                 </div>
 
-                <div className="px-3 pb-3 border-t border-gray-200 pt-2">
-                  <Link
-                    to="/dashboard/subaccounts"
-                    onClick={() => { setSubaccountExpanded(false); setMobileMenuOpen(false); }}
-                    className="flex items-center justify-center gap-1.5 text-xs text-blue-600 hover:text-blue-700 cursor-pointer transition-colors py-1 rounded-lg hover:bg-blue-50"
-                  >
-                    <IconBuilding className="w-3.5 h-3.5" />
-                    Manage Subaccounts
-                  </Link>
-                </div>
+                {!isManager && (
+                  <div className="px-3 pb-3 border-t border-gray-200 pt-2">
+                    <Link
+                      to="/dashboard/subaccounts"
+                      onClick={() => { setSubaccountExpanded(false); setMobileMenuOpen(false); }}
+                      className="flex items-center justify-center gap-1.5 text-xs text-blue-600 hover:text-blue-700 cursor-pointer transition-colors py-1 rounded-lg hover:bg-blue-50"
+                    >
+                      <IconBuilding className="w-3.5 h-3.5" />
+                      Manage Subaccounts
+                    </Link>
+                  </div>
+                )}
               </div>
             )}
 
@@ -856,11 +873,9 @@ export function RootLayout() {
                 </div>
                 <div className="hidden md:flex flex-col items-start justify-center gap-0.5">
                   <span className="text-sm font-medium text-gray-900 leading-none">{displayName}</span>
-                  {isManager ? (
-                    <span className="text-[11px] text-gray-400 leading-none">{user?.accountName}</span>
-                  ) : subAccountsEnabled ? (
+                  {(isManager || subAccountsEnabled) && (
                     <span className="text-[11px] text-gray-400 leading-none">{currentAccountName}</span>
-                  ) : null}
+                  )}
                 </div>
                 <IconChevronDown
                   className={cn(
@@ -884,7 +899,7 @@ export function RootLayout() {
                           <p className="text-xs text-gray-400 leading-snug">{displayEmail}</p>
                         </div>
                       </div>
-                      {subAccountsEnabled && !isManager && (
+                      {showAccountSwitcher && (
                         <div className="flex items-center justify-between bg-gray-50 rounded-lg px-3 py-2 border border-gray-200">
                           <div className="flex items-center gap-2 min-w-0">
                             <div className="w-5 h-5 rounded-md bg-blue-600 flex items-center justify-center flex-shrink-0">
@@ -920,6 +935,15 @@ export function RootLayout() {
                         <IconAdjustmentsHorizontal className="w-4 h-4 text-gray-400 flex-shrink-0" />
                         Preferences
                       </button>
+                      {!isManager && (
+                        <button
+                          onClick={() => { setAccountMenuOpen(false); navigate('/dashboard/account-access'); }}
+                          className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                        >
+                          <IconUserPlus className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                          Account Access
+                        </button>
+                      )}
                     </div>
 
                     <div className="border-t border-gray-100 py-1">
@@ -1026,16 +1050,18 @@ export function RootLayout() {
             );
           })}
         </div>
-        <div className="mt-4 pt-4 border-t border-gray-100">
-          <Link
-            to="/dashboard/subaccounts"
-            onClick={() => setSwitchAccountModalOpen(false)}
-            className="flex items-center justify-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 transition-colors py-1 rounded-lg hover:bg-blue-50 cursor-pointer"
-          >
-            <IconBuilding className="w-3.5 h-3.5" />
-            Manage Subaccounts
-          </Link>
-        </div>
+        {!isManager && (
+          <div className="mt-4 pt-4 border-t border-gray-100">
+            <Link
+              to="/dashboard/subaccounts"
+              onClick={() => setSwitchAccountModalOpen(false)}
+              className="flex items-center justify-center gap-1.5 text-sm text-blue-600 hover:text-blue-700 transition-colors py-1 rounded-lg hover:bg-blue-50 cursor-pointer"
+            >
+              <IconBuilding className="w-3.5 h-3.5" />
+              Manage Subaccounts
+            </Link>
+          </div>
+        )}
       </Dialog>
 
       <ConfirmDialog

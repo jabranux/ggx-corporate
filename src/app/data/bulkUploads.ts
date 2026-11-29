@@ -17,6 +17,10 @@ export interface UploadAccount {
   accountId: string;     // 'main' or a subaccount id
   accountName: string;   // 'Main Account' or the subaccount name
   accountType: 'main' | 'subaccount';
+  /** Display name of the Owner/Manager who created this upload — carried
+   * through to the transactions it reveals (`attribution.createdBy`) and the
+   * transaction activity log's "Bulk upload creation" entries. */
+  createdBy?: string;
 }
 
 export interface UploadRecord {
@@ -40,6 +44,7 @@ export interface UploadRecord {
   accountId: string;
   accountName: string;
   accountType: 'main' | 'subaccount';
+  createdBy?: string;
 }
 
 // Notification event shape — ready for bell integration (see TODO above).
@@ -266,5 +271,6 @@ export function createUploadRecord(
     accountId: account.accountId,
     accountName: account.accountName,
     accountType: account.accountType,
+    createdBy: account.createdBy,
   };
 }

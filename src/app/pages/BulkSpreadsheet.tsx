@@ -50,7 +50,10 @@ export function BulkSpreadsheet() {
   const { getCurrentAccountName, getCurrentAccountId, currentAccount, subAccountsEnabled, isMainAccountView } = useSubAccounts();
   const { user } = useAuth();
   const isManager = user?.role === 'manager';
-  const activeAccountName = isManager ? user!.accountName : getCurrentAccountName();
+  // See BulkUploader.tsx's matching comment: a Manager's currently-active
+  // account (`SubAccountContext.currentAccount`) may differ from their
+  // login-time `user.accountId` once they switch between assigned accounts.
+  const activeAccountName = isManager ? (getCurrentAccountName() || user!.accountName) : getCurrentAccountName();
 
   const [billingAvailable, setBillingAvailable] = useState(true);
   useEffect(() => {
@@ -62,11 +65,12 @@ export function BulkSpreadsheet() {
   }, [activeAccountName]);
 
   const uploadAccount = isManager
-    ? { accountId: user!.accountId, accountName: user!.accountName, accountType: 'subaccount' as const }
+    ? { accountId: getCurrentAccountId() || user!.accountId, accountName: activeAccountName, accountType: 'subaccount' as const, createdBy: user!.name }
     : {
         accountId: getCurrentAccountId(),
         accountName: activeAccountName,
         accountType: (currentAccount === 'main' ? 'main' : 'subaccount') as 'main' | 'subaccount',
+        createdBy: user?.name,
       };
   const canManagePayout = user?.role === 'admin'
     && uploadAccount.accountId === 'main'

@@ -24,12 +24,22 @@ interface BasicAccountDrawerProps {
   /** Additional activated add-on features (e.g. Inventory, Storefront) shown alongside Account Add-ons. */
   moreServices: DrawerLink[];
   onLogout: () => void;
+  /** Owner vs Manager (navigation spec §3) — gates Payout Settings, Rewards &
+   * Savings, and Account Access, none of which are in the Manager allow-list. */
+  isOwner: boolean;
 }
+
+const OWNER_ONLY_ACCOUNT_LINKS: DrawerLink[] = [
+  { name: 'Account Access', href: '/dashboard/account-access', icon: IconUserPlus },
+];
 
 const ACCOUNT_LINKS: DrawerLink[] = [
   { name: 'Address Book', href: '/dashboard/address-book', icon: IconMapPin },
-  { name: 'Payout Settings', href: '/dashboard/payout-settings', icon: IconBuildingBank },
   { name: 'Account Add-ons', href: '/dashboard/account-add-ons', icon: IconApps },
+];
+
+const OWNER_ONLY_FINANCE_LINKS: DrawerLink[] = [
+  { name: 'Payout Settings', href: '/dashboard/payout-settings', icon: IconBuildingBank },
 ];
 
 const REWARDS_GRID: DrawerLink[] = [
@@ -66,7 +76,7 @@ type DrawerView = 'main' | 'account-settings';
  * Focus-trap/Escape/focus-restore mirrors the established pattern in
  * `ReadyRowsDrawer.tsx` (added there after a Codex accessibility finding).
  */
-export function BasicAccountDrawer({ open, onClose, displayName, displayEmail, moreServices, onLogout }: BasicAccountDrawerProps) {
+export function BasicAccountDrawer({ open, onClose, displayName, displayEmail, moreServices, onLogout, isOwner }: BasicAccountDrawerProps) {
   const navigate = useNavigate();
   const panelRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -157,7 +167,7 @@ export function BasicAccountDrawer({ open, onClose, displayName, displayEmail, m
             </div>
 
             <div className="px-4 py-2 border-b border-gray-200 space-y-0.5">
-              {ACCOUNT_LINKS.map((l) => (
+              {(isOwner ? [...OWNER_ONLY_ACCOUNT_LINKS, ...ACCOUNT_LINKS, ...OWNER_ONLY_FINANCE_LINKS] : ACCOUNT_LINKS).map((l) => (
                 <button
                   key={l.name}
                   onClick={() => go(l.href)}
@@ -179,21 +189,25 @@ export function BasicAccountDrawer({ open, onClose, displayName, displayEmail, m
               ))}
             </div>
 
-            <div className="px-4 py-4 border-b border-gray-200">
-              <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Rewards & Savings</p>
-              <div className="grid grid-cols-4 gap-2">
-                {REWARDS_GRID.map((l) => (
-                  <button
-                    key={l.name}
-                    onClick={() => go(l.href)}
-                    className="flex flex-col items-center gap-1.5 py-2.5 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors min-w-0"
-                  >
-                    <l.icon className="w-5 h-5 text-gray-500 flex-shrink-0" />
-                    <span className="text-[11px] font-medium text-gray-700 text-center leading-tight">{l.name}</span>
-                  </button>
-                ))}
+            {/* Rewards & Savings is financial-adjacent (store credit/payouts) —
+                Owner-only, same as Payout Settings (navigation spec §3). */}
+            {isOwner && (
+              <div className="px-4 py-4 border-b border-gray-200">
+                <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider mb-2">Rewards & Savings</p>
+                <div className="grid grid-cols-4 gap-2">
+                  {REWARDS_GRID.map((l) => (
+                    <button
+                      key={l.name}
+                      onClick={() => go(l.href)}
+                      className="flex flex-col items-center gap-1.5 py-2.5 rounded-lg hover:bg-gray-50 cursor-pointer transition-colors min-w-0"
+                    >
+                      <l.icon className="w-5 h-5 text-gray-500 flex-shrink-0" />
+                      <span className="text-[11px] font-medium text-gray-700 text-center leading-tight">{l.name}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <div className="px-4 py-2 border-b border-gray-200 space-y-0.5">
               {HELP_LINKS.map((l) => (

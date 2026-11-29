@@ -40,6 +40,41 @@ export interface OmsOrderAttribution {
   batch?: TransactionBatch;
 }
 
+/**
+ * Deterministic "Booked by" pool per subaccount — backfills the large
+ * majority of seed transactions that have no explicit `createdBy` override
+ * in `data/transactions.ts`'s `ATTRIBUTION` map, so the new Booked-by filter
+ * (navigation spec §7) has real variety instead of one hardcoded name. Names
+ * match the Account Access / Users & Permissions demo seed
+ * (`data/users.ts`'s `INITIAL_USERS`) so "who booked this" and "who has
+ * access" are the same people.
+ */
+const CREATED_BY_POOL: Record<string, string[]> = {
+  'Acme Corporation': ['Mike Johnson', 'John Doe'],
+  'Acme Luzon': ['Sarah Williams', 'Mike Johnson'],
+  'Acme Visayas': ['John Doe'],
+  'Main Account': ['John Doe'],
+};
+
+function simpleHash(s: string): number {
+  let h = 0;
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function deriveCreatedBy(trackingNumber: string, subaccount: string): string {
+  const pool = CREATED_BY_POOL[subaccount] ?? CREATED_BY_POOL['Main Account'];
+  return pool[simpleHash(trackingNumber) % pool.length];
+}
+
+/** Ops-driven statuses reflect a status update, not the original booking
+ * actor — attributed to GGX Operations rather than whoever booked it. */
+const OPS_DRIVEN_STATUSES = new Set(['in-transit', 'delivered', 'failed', 'returned']);
+
+function deriveLastUpdatedBy(status: TransactionStatus, createdBy: string): string {
+  return OPS_DRIVEN_STATUSES.has(status) ? 'GGX Operations' : createdBy;
+}
+
 /** Granular OMS status → coarse Business+ status bucket used by badges/filters/eligibility. */
 const OMS_STATUS_TO_COARSE: Record<string, TransactionStatus> = {
   pending: 'pending',
@@ -214,6 +249,10 @@ export function mapOmsOrderToTransaction(order: OmsOrder, attribution: OmsOrderA
   const bookingMethod = deriveBookingMethod(attribution, sourceType);
   const shopifyStoreName = attribution.shopifyStoreName;
   const connectedStore = attribution.connectedStore ?? shopifyStoreName;
+  const createdBy = attribution.createdBy ?? deriveCreatedBy(order.tracking_number, attribution.subaccount);
+  // Newest timeline entry's date (timeline is newest-first) if any event has
+  // run, else falls back to the booking time itself.
+  const lastUpdatedAt = timeline[0]?.date ?? formatOmsTimestamp(order.created_at);
 
   return {
     trackingNumber: order.tracking_number,
@@ -230,8 +269,10 @@ export function mapOmsOrderToTransaction(order: OmsOrder, attribution: OmsOrderA
       sourceType,
       bookingMethod,
       connectedStore,
-      createdBy: attribution.createdBy,
+      createdBy,
     },
+    lastUpdatedBy: deriveLastUpdatedBy(status, createdBy),
+    lastUpdatedAt,
     createdAt: formatOmsTimestamp(order.created_at),
     pickupDate: omsDatePart(pickedUpEvent?.status_updated_at ?? order.pickup_at),
     deliveryDate: deliveredEvent ? omsDatePart(deliveredEvent.status_updated_at) : '—',

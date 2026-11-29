@@ -188,6 +188,13 @@ export interface Transaction {
   shopifyStoreName?: string;
   /** Full order attribution (scope, source, connected store, booking method). */
   attribution: OrderAttribution;
+  /** Who last touched this transaction's status/details, and when — distinct
+   * from `attribution.createdBy`, which never changes once booked (navigation
+   * spec §7: "The original booking creator must remain unchanged, regardless
+   * of subsequent modifications"). May be a person (Owner/Manager name) or
+   * 'GGX Operations' for an ops-driven status update. */
+  lastUpdatedBy: string;
+  lastUpdatedAt: string;
   // Detail fields
   createdAt: string;
   pickupDate: string;
@@ -293,6 +300,8 @@ export interface TransactionSummary {
   shopifyStoreName?: string;
   /** High-level Source for the list's Source column. */
   sourceType: SourceType;
+  /** Who booked this transaction — display name, for the Booked by column/filter. */
+  bookedBy: string;
 }
 
 export const deliveries: TransactionSummary[] = transactions.map((t) => ({
@@ -307,7 +316,13 @@ export const deliveries: TransactionSummary[] = transactions.map((t) => ({
   source: t.source,
   shopifyStoreName: t.shopifyStoreName,
   sourceType: t.attribution.sourceType,
+  bookedBy: t.attribution.createdBy ?? 'Unknown',
 }));
+
+/** Distinct "Booked by" names across all transactions, for the filter dropdown. */
+export function getBookedByOptions(): string[] {
+  return [...new Set(deliveries.map((d) => d.bookedBy))].sort();
+}
 
 /**
  * Subaccount column display label = ownership only (Main Account or the

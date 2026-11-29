@@ -1,6 +1,5 @@
 import { useAuth } from '../contexts/AuthContext';
 import { useSubAccounts } from '../contexts/SubAccountContext';
-import { MAIN_ACCOUNT_ID } from '../data/accounts';
 
 /**
  * Effective account scope id for data fetching, combining the authenticated
@@ -8,8 +7,12 @@ import { MAIN_ACCOUNT_ID } from '../data/accounts';
  * Account view switcher. Use this for any page that fetches account-scoped data
  * so role-based scoping is applied consistently (see docs/account_model.md).
  *
- * - **Manager:** hard-scoped to their assigned subaccount — never sees
- *   consolidated/all-account data, regardless of the switcher state.
+ * - **Manager:** hard-scoped to one of their assigned accounts — never sees
+ *   consolidated/all-account data, regardless of the switcher state. A
+ *   Manager CAN be scoped to 'main' (Account Access without Subaccounts
+ *   enabled — navigation spec §5) — that still means "only the Main
+ *   Account's own data", never the Admin's "every account" consolidated
+ *   view, so this is handled before, not inside, the Admin branch below.
  * - **Admin on Main Account (no subaccount selected):** `undefined` (consolidated).
  * - **Admin viewing a specific subaccount:** that subaccount's id.
  *
@@ -25,11 +28,17 @@ export function useScopedAccountId(): string | undefined {
   // of the (unrelated, global) subaccounts-enabled flag's state.
   if (user?.accountSegment === 'basic') return user.accountId;
 
-  // A manager is always locked to their own subaccount. AuthContext is the
-  // source of truth here — the subaccount switcher is an Admin-only tool and a
-  // manager's `currentAccount` is not guaranteed to reflect their scope.
-  if (user?.role === 'manager' && user.accountId && user.accountId !== MAIN_ACCOUNT_ID) {
-    return user.accountId;
+  // A Manager is scoped to one of their assigned accounts (possibly more
+  // than one — navigation spec §6) and switches among them via
+  // `SubAccountContext.currentAccount`, the same mechanism an Owner uses —
+  // see that context's `managerAssignedAccountIds`/correction effect, which
+  // keeps `currentAccount` valid for a Manager (always one of their actual
+  // assignments). Falls back to their login-time account id only if that
+  // context hasn't resolved yet. Deliberately always returns a real id here
+  // (never falls through to the Admin branch's `undefined`/consolidated
+  // return), even when that id happens to be 'main'.
+  if (user?.role === 'manager' && user.accountId) {
+    return getCurrentAccountId() || user.accountId;
   }
 
   // Admin: consolidated on the Main Account view, scoped when drilled into a

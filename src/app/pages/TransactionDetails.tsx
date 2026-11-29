@@ -36,11 +36,21 @@ import { ReportIssueDrawer } from '../components/ReportIssueDrawer';
 // Active-ticket lookup — one batched fetch (see getActiveTicketsByTrackingNumber's
 // docblock) so the two support CTAs on this page never issue their own requests.
 import { getActiveTicketsByTrackingNumber, TICKET_STATUS_META, type ActiveTicketLink } from '../services/ticketsService';
+import { getActivityLog, recordActivity, type ActivityLogEntry } from '../services/transactionActivityService';
+import { useAuth } from '../contexts/AuthContext';
 import { useJourney } from '../contexts/JourneyContext';
 import { JOURNEY_P3_TRACKING_NUMBER } from '../data/journeyRegistry';
 import { buildJourneyEditFixtureTransaction, applyJourneyEditDraft } from '../data/journeyTransactionFixture';
 import { getEditEligibility } from '../lib/transactionEditEligibility';
 import { EditDeliveryDrawer } from '../components/journeys/EditDeliveryDrawer';
+
+const ACTOR_ROLE_META: Record<ActivityLogEntry['actorRole'], { label: string; initials: string }> = {
+  owner: { label: 'Owner', initials: 'OW' },
+  manager: { label: 'Manager', initials: 'MG' },
+  ggx_ops: { label: 'GGX Operations', initials: 'OPS' },
+  integration: { label: 'Integration', initials: 'INT' },
+  system: { label: 'System', initials: 'SYS' },
+};
 
 export function TransactionDetails() {
   const navigate = useNavigate();
@@ -71,6 +81,17 @@ export function TransactionDetails() {
   const [claimForm, setClaimForm] = useState({ reason: '', details: '' });
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [cancelled, setCancelled] = useState(false);
+
+  // Transaction Activity Log (navigation spec §8) — separate from the
+  // tracking timeline below. Reloaded via `reloadActivityLog` after any
+  // action this page records (claim filed, booking cancelled).
+  const { user } = useAuth();
+  const [activityLog, setActivityLog] = useState<ActivityLogEntry[]>([]);
+  const reloadActivityLog = () => {
+    if (!id) return;
+    getActivityLog(id).then(setActivityLog).catch(() => {});
+  };
+  useEffect(() => { reloadActivityLog(); }, [id]);
 
   // Active support tickets already linked to this tracking number (empty until
   // the batched fetch resolves — the report CTAs render their normal "no ticket
@@ -212,6 +233,13 @@ export function TransactionDetails() {
     setClaim(created);
     setShowClaimForm(false);
     setClaimForm({ reason: '', details: '' });
+    recordActivity({
+      trackingNumber: transaction.trackingNumber,
+      action: `Claim filed — ${created.reason}`,
+      actorName: user?.name ?? 'Unknown',
+      actorRole: user?.role === 'manager' ? 'manager' : 'owner',
+    });
+    reloadActivityLog();
 
     // Best-effort, non-blocking: link the newly-filed claim to QuadX Bridge
     // right away rather than waiting for the customer to open Claim Details.
@@ -229,6 +257,13 @@ export function TransactionDetails() {
     await cancelBooking(transaction.trackingNumber, transaction.subaccount);
     setCancelled(true);
     setShowCancelConfirm(false);
+    recordActivity({
+      trackingNumber: transaction.trackingNumber,
+      action: 'Booking cancellation',
+      actorName: user?.name ?? 'Unknown',
+      actorRole: user?.role === 'manager' ? 'manager' : 'owner',
+    });
+    reloadActivityLog();
   };
 
   return (
@@ -589,11 +624,43 @@ export function TransactionDetails() {
                 )}
                 {transaction.attribution.createdBy && (
                   <div>
-                    <p className="text-sm font-medium text-gray-600">Created by</p>
+                    <p className="text-sm font-medium text-gray-600">Booked by</p>
                     <p className="text-gray-900 text-sm">{transaction.attribution.createdBy}</p>
                   </div>
                 )}
+                <div>
+                  <p className="text-sm font-medium text-gray-600">Last updated by</p>
+                  <p className="text-gray-900 text-sm">
+                    {transaction.lastUpdatedBy}
+                    <span className="text-gray-500"> · {transaction.lastUpdatedAt}</span>
+                  </p>
+                </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Activity Log (navigation spec §8) — separate from the Tracking
+              Timeline (right rail below): who did what, when, distinguishing
+              Owner/Manager/GGX Ops/integration/system actors. Append-only. */}
+          <Card>
+            <CardHeader><CardTitle>Activity Log</CardTitle></CardHeader>
+            <CardContent className="p-0 divide-y divide-gray-100">
+              {activityLog.length === 0 ? (
+                <p className="text-sm text-gray-400 text-center py-6">No activity recorded yet.</p>
+              ) : activityLog.map((entry) => (
+                <div key={entry.id} className="flex items-start gap-3 px-5 py-3.5">
+                  <div className="w-8 h-8 rounded-full bg-gray-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                    <span className="text-[10px] font-bold text-gray-500 uppercase">{ACTOR_ROLE_META[entry.actorRole].initials}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm text-gray-900 leading-snug">{entry.action}</p>
+                    <p className="text-xs text-gray-500 mt-0.5">
+                      {entry.actorName} <span className="text-gray-400">· {ACTOR_ROLE_META[entry.actorRole].label}</span>
+                      <span className="text-gray-400"> · {entry.timestamp}</span>
+                    </p>
+                  </div>
+                </div>
+              ))}
             </CardContent>
           </Card>
 

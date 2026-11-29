@@ -275,19 +275,24 @@ function buildResolved(m: BusinessModuleDef, ctx: ModuleAccessContext): Resolved
   const status = resolveModuleAccess(m, ctx);
   const cta = resolveCta(status, m);
 
-  // Managers cannot activate/request account-level (contract-affecting) add-ons —
-  // those go through the Main Account.
+  // Managers cannot activate/request ANY add-on — "feature activation" is an
+  // Owner-only action (navigation spec §3) regardless of scope level. This
+  // used to only block account-level (contract-affecting) add-ons, leaving
+  // subaccount-scoped self-enable (Inventory/Storefront/On-Demand) open to
+  // Managers; widened to match the spec's unqualified restriction — a
+  // Manager can still USE an already-enabled feature for their assigned
+  // account, just not turn one on.
   let activationBlocked = false;
   let blockedNote: string | undefined;
-  if (ACTIVATION_CTA_KINDS.includes(cta.kind) && m.scopeLevel === 'account') {
+  if (ACTIVATION_CTA_KINDS.includes(cta.kind)) {
     const needed: PermissionKey = cta.kind === 'enable' ? 'modules.activate' : 'modules.request';
     if (!hasPermission(ctx.permissions, needed)) {
       activationBlocked = true;
-      if (cta.kind === 'request_activation') {
+      if (cta.kind === 'request_activation' && m.scopeLevel === 'account') {
         cta.label = 'Request through Main Account';
         blockedNote = 'Contract add-ons are activated through the Main Account.';
       } else {
-        blockedNote = 'Requires an account administrator.';
+        blockedNote = 'Requires the account Owner.';
       }
       cta.disabled = true;
     }

@@ -67,11 +67,43 @@ export interface BridgeIdentity {
   externalOrgId: string;
 }
 
-const DEMO_USERS: readonly DemoUser[] = [
+// Mutable (was `readonly`) so an accepted Account Access invitation
+// (`POST /api/auth/accept-invitation`, below) can append a real, re-loginable
+// demo credential for the new Manager — see `addDemoUser`'s docblock for the
+// trust boundary this adds relative to the 3 original fixed accounts.
+// In-memory only: resets on server restart, same as every other
+// `SESSION_*`-style mock store in this codebase (e.g. `data/users.ts`).
+let DEMO_USERS: DemoUser[] = [
   { id: 'user-admin-001', email: 'max@email.com', password: '!1234qwer', role: 'admin', name: 'Max Rodriguez', accountId: 'main', accountName: 'Main Account', merchantId: 'G-448219', accountSegment: 'business_plus' },
   { id: 'user-mgr-001', email: 'manager@email.com', password: '!1234qwer', role: 'manager', name: 'Rina Lopez', accountId: 'acme-luzon', accountName: 'Acme Luzon', merchantId: 'G-556042', accountSegment: 'business_plus' },
   { id: 'user-basic-001', email: 'basic@email.com', password: '!1234qwer', role: 'admin', name: 'Jamie Cruz', accountId: 'basic-jamie-cruz', accountName: "Jamie's Store", merchantId: 'G-990214', accountSegment: 'basic' },
 ];
+
+/**
+ * Register a new demo login credential, minted when a brand-new user accepts
+ * an Account Access invitation (`handleAcceptInvitation` below).
+ *
+ * Trust note: every other function in this file resolves to one of the 3
+ * FIXED accounts above, regardless of client input — this is the one place
+ * that isn't true. Account Access invitations are frontend-only mock state
+ * (`src/app/data/users.ts` / `basicUsers.ts`), which this `api/` module
+ * cannot import (see this file's own docblock), so the server has no
+ * independent way to verify which account a token belongs to; it trusts the
+ * accountId/accountName/accountSegment the client resolved from the token
+ * client-side. Acceptable for this POC's demo purposes (no real tenant data
+ * at stake) but a real backend MUST validate the invitation and its target
+ * account server-side before minting a credential this way.
+ */
+export function addDemoUser(user: DemoUser): void {
+  DEMO_USERS = [...DEMO_USERS.filter((u) => u.email !== user.email), user];
+}
+
+/** True if the email already has a demo login (used to route the Accept
+ * Invitation page to its "existing user" sign-in branch instead of the
+ * new-user signup branch). */
+export function demoUserExistsByEmail(email: string): boolean {
+  return DEMO_USERS.some((u) => u.email.toLowerCase() === email.toLowerCase());
+}
 
 export type QuickLoginScope = 'main' | 'subaccount' | 'basic';
 
