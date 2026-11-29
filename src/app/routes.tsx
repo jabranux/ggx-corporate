@@ -53,6 +53,7 @@ import { SupportTickets } from './pages/SupportTickets';
 import { SupportTicketDetail } from './pages/SupportTicketDetail';
 import { SubAccounts } from './pages/SubAccounts';
 import { Settings } from './pages/Settings';
+import { AccountSettings } from './pages/AccountSettings';
 import { EnableSubAccountsIntro } from './pages/EnableSubAccounts';
 import { EnableSubAccountsSetup } from './pages/EnableSubAccountsSetup';
 import { RequestSubAccount } from './pages/RequestSubAccount';
@@ -239,6 +240,7 @@ export const router = createBrowserRouter([
       { path: 'notifications', Component: Notifications },
       { path: 'advisories', element: <BusinessPlusOnlyRoute><ServiceAdvisories /></BusinessPlusOnlyRoute> },
       { path: 'settings', Component: Settings },
+      { path: 'account-settings', Component: AccountSettings },
 
       // Account Add-ons — discovery surface (shared, incl. Basic). Gated feature
       // routes render an EnablementGate when not usable for the current scope.

@@ -5,6 +5,7 @@ import {
   IconBuildingBank, IconGift, IconTicket, IconUserPlus, IconTag, IconMapPin,
   IconApps, IconBell, IconSettings,
   IconChevronDown, IconUserCircle, IconLogout, IconUser,
+  IconLock, IconAdjustmentsHorizontal, IconHelpCircle, IconFileText, IconShieldLock,
 } from '@tabler/icons-react';
 import { cn } from '../lib/utils';
 import { ConfirmDialog } from '../components/ui/Dialog';
@@ -269,19 +270,67 @@ export function BasicCorporateLayout() {
               {accountMenuOpen && (
                 <>
                   <div className="fixed inset-0 z-10" onClick={() => setAccountMenuOpen(false)} />
-                  <div className="absolute right-0 top-[calc(100%+6px)] w-56 bg-white rounded-xl shadow-lg border border-gray-200 z-20 overflow-hidden">
+                  <div className="absolute right-0 top-[calc(100%+6px)] w-60 bg-white rounded-xl shadow-lg border border-gray-200 z-20 overflow-hidden">
                     <div className="px-4 py-3.5 border-b border-gray-100">
                       <p className="text-sm font-semibold text-gray-900 leading-snug">{displayName}</p>
                       <p className="text-xs text-gray-400 leading-snug">{displayEmail}</p>
                     </div>
                     <div className="py-1">
+                      <p className="px-4 pt-1.5 pb-1 text-xs font-semibold text-gray-400 uppercase tracking-wider">Account</p>
                       <button
-                        onClick={() => { setAccountMenuOpen(false); navigate('/dashboard/settings'); }}
+                        onClick={() => { setAccountMenuOpen(false); navigate('/dashboard/account-settings?tab=profile'); }}
                         className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
                       >
                         <IconUserCircle className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                        Settings
+                        My Profile
                       </button>
+                      <button
+                        onClick={() => { setAccountMenuOpen(false); navigate('/dashboard/account-settings?tab=security'); }}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                      >
+                        <IconLock className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                        Security
+                      </button>
+                      <button
+                        onClick={() => { setAccountMenuOpen(false); navigate('/dashboard/account-settings?tab=preferences'); }}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                      >
+                        <IconAdjustmentsHorizontal className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                        Preferences
+                      </button>
+                    </div>
+                    <div className="border-t border-gray-100 py-1">
+                      <p className="px-4 pt-1.5 pb-1 text-xs font-semibold text-gray-400 uppercase tracking-wider">Help & Information</p>
+                      <a
+                        href="https://help-center.gogoxpress.com/hc/en-us"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                      >
+                        <IconHelpCircle className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                        Help Center
+                      </a>
+                      <a
+                        href="https://www.gogoxpress.com/terms//conditions"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                      >
+                        <IconFileText className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                        Terms & Conditions
+                      </a>
+                      <a
+                        href="https://www.gogoxpress.com/terms//privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                      >
+                        <IconShieldLock className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                        Privacy Policy
+                      </a>
                     </div>
                     <div className="border-t border-gray-100 py-1">
                       <button

@@ -33,6 +33,8 @@ import {
   IconBuildingStore,
   IconApps,
   IconDiscount2,
+  IconHelpCircle,
+  IconShieldLock,
 } from '@tabler/icons-react';
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react';
 import { cn } from '../lib/utils';
@@ -361,11 +363,12 @@ export function RootLayout() {
   const displayName = user?.name ?? 'Max Rodriguez';
   const displayEmail = user?.email ?? 'max@email.com';
 
-  // Account-menu items route into the existing Settings page (no separate
-  // profile/security/preferences routes exist).
-  const goToSettings = () => {
+  // Account-menu "Account" group links into the dedicated Account Settings
+  // page (navigation spec §4) — distinct from the business/operational
+  // Settings page the sidebar's "System" group links to.
+  const goToAccountSettings = (tab: 'profile' | 'security' | 'preferences') => {
     setAccountMenuOpen(false);
-    navigate('/dashboard/settings');
+    navigate(`/dashboard/account-settings?tab=${tab}`);
   };
 
   // Notification bell — unified model filtered by the current viewer's account
@@ -905,18 +908,52 @@ export function RootLayout() {
 
                     <div className="py-1">
                       <p className="px-4 pt-1.5 pb-1 text-xs font-semibold text-gray-400 uppercase tracking-wider">Account</p>
-                      <button onClick={goToSettings} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors">
+                      <button onClick={() => goToAccountSettings('profile')} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors">
                         <IconUserCircle className="w-4 h-4 text-gray-400 flex-shrink-0" />
                         My Profile
                       </button>
-                      <button onClick={goToSettings} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors">
+                      <button onClick={() => goToAccountSettings('security')} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors">
                         <IconLock className="w-4 h-4 text-gray-400 flex-shrink-0" />
                         Security
                       </button>
-                      <button onClick={goToSettings} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors">
+                      <button onClick={() => goToAccountSettings('preferences')} className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors">
                         <IconAdjustmentsHorizontal className="w-4 h-4 text-gray-400 flex-shrink-0" />
                         Preferences
                       </button>
+                    </div>
+
+                    <div className="border-t border-gray-100 py-1">
+                      <p className="px-4 pt-1.5 pb-1 text-xs font-semibold text-gray-400 uppercase tracking-wider">Help & Information</p>
+                      <a
+                        href="https://help-center.gogoxpress.com/hc/en-us"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                      >
+                        <IconHelpCircle className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                        Help Center
+                      </a>
+                      <a
+                        href="https://www.gogoxpress.com/terms//conditions"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                      >
+                        <IconFileText className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                        Terms & Conditions
+                      </a>
+                      <a
+                        href="https://www.gogoxpress.com/terms//privacy"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => setAccountMenuOpen(false)}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 cursor-pointer transition-colors"
+                      >
+                        <IconShieldLock className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                        Privacy Policy
+                      </a>
                     </div>
 
                     <div className="border-t border-gray-100 py-1">

@@ -3,6 +3,91 @@
 > Lightweight resume/checkpoint file. Detailed June 2026 history was archived to
 > `docs/archive/session_log_2026-06.md`.
 
+## Navigation standardization — desktop account flyout + Basic mobile sidedrawer (2026-11-30)
+
+Standardized the desktop account flyout across Business+ (`RootLayout.tsx`) and
+Basic (`BasicCorporateLayout.tsx`), restructured Basic's mobile Account
+sidedrawer (`BasicAccountDrawer.tsx`), and introduced a new personal "Account
+Settings" page distinct from the existing business/operational `Settings`
+page, per an explicit navigation spec. Scope note: the user explicitly chose
+**Basic-only** for the mobile sidedrawer restructure — Business+ has no
+dedicated mobile Account sidedrawer today (only a nav slide-over + the same
+dropdown flyout) and none was built for it this pass.
+
+- **New `pages/AccountSettings.tsx`** (route `/dashboard/account-settings`,
+  shared by both account types): My Profile / Security / Preferences as three
+  `Tabs` (ui/Tabs.tsx), driven by a `?tab=` query param (defaults to
+  `profile`). Content is the Account Information / Security / Notifications
+  cards moved verbatim out of `pages/Settings.tsx` (no behavior change to the
+  cards themselves — same demo save/password-change interactions).
+- **`pages/Settings.tsx` trimmed** to business/operational content only
+  (subaccount context banner, Enable Subaccounts, Basic's Personalize-KYC
+  card) per the spec's "Settings Distinction" (§4) — personal profile/
+  security/preferences no longer live here. Added a small pointer card
+  ("Those have moved to Account Settings") so anyone landing here looking for
+  the old cards isn't stranded.
+- **Desktop account flyout** (`RootLayout.tsx` + `BasicCorporateLayout.tsx`):
+  both now render the same structure — profile header (avatar/name/email) →
+  **Account** (My Profile/Security/Preferences, each linking to the matching
+  `account-settings?tab=` route) → **Help & Information** (Help Center/Terms &
+  Conditions/Privacy Policy, new group) → Log Out, with subtle dividers
+  between groups. Business+'s existing subaccount Switch block is preserved
+  inside the profile header (not part of the new spec's listed structure, but
+  dropping it would break subaccount switching — out of this task's scope).
+  Basic's flyout previously had only a single generic "Settings" button; now
+  matches Business+'s structure exactly (its sidebar's own "Settings" nav item
+  still covers business/ops settings).
+- **Help Center/Terms & Conditions/Privacy Policy destinations**: no in-app
+  pages exist for any of these, and Basic's prior "Help Center" link just
+  pointed at the marketing homepage. Looked up GoGo Xpress's real published
+  URLs live (`help-center.gogoxpress.com/hc/en-us` for Help Center;
+  `gogoxpress.com/terms//conditions` and `.../terms//privacy`, which redirect
+  to the real help-center Terms/Privacy articles — confirmed via live
+  navigation, not guessed) and used those consistently in both the desktop
+  flyouts and the Basic mobile drawer.
+- **Basic mobile sidedrawer** (`components/basic-account/BasicAccountDrawer.tsx`)
+  fully restructured per spec §2–3: profile header (avatar/name/email/badge)
+  → **Account Settings** row with a right chevron → an ungrouped block
+  (Address Book/Payout Settings/Account Add-ons, plus any `moreServices`
+  add-ons — currently always empty per `BasicCorporateLayout.tsx`'s own
+  comment, but still rendered if populated later) → **Rewards & Savings**
+  (the only section header kept, unchanged 4-column grid) → an ungrouped help
+  block (Support Tickets/Help Center/Terms & Conditions/Privacy Policy) →
+  Settings/Log Out. All headers removed except Rewards & Savings, subtle
+  dividers kept between each group, same compact row sizing/icons as before.
+  Tapping "Account Settings" swaps the drawer's content in place to a
+  secondary view (header "Account Settings" + back chevron + close + a
+  compact profile block + My Profile/Security/Preferences, each navigating to
+  `account-settings?tab=` and closing the drawer) — the drawer never remounts,
+  it's local `view` state (`'main' | 'account-settings'`) that resets to
+  `'main'` in the existing open-transition effect, so reopening after leaving
+  it on the secondary view always lands back on the main view (verified
+  live). Back returns to the main view without closing; Close dismisses the
+  whole drawer from either view.
+- `npm run typecheck` and `npm run build` clean (same pre-existing
+  chunk-size warning only).
+- **Verified live in the browser** (port 18020, desktop 1024px + mobile
+  375px): Business+ Main Account (with subaccounts enabled, to confirm the
+  preserved Switch-account block renders correctly alongside the new
+  structure) and Basic account, both desktop flyouts — group structure, every
+  link's real `href`/navigation target (`read_page` hrefs for the external
+  links, click-through for the internal ones), `/dashboard/settings`'s new
+  pointer card. Basic's mobile drawer: main view structure and dividers,
+  opening/back-navigating/closing the Account Settings secondary view,
+  closing the drawer on a secondary-view item click landing on the correct
+  `account-settings` tab, and reopening the drawer after leaving it on the
+  secondary view correctly resetting to the main view.
+- Full suite **276/276** passing (`npm test`); 27 pre-existing Docker-dependent
+  cancellations (same cause as prior sessions — no Docker daemon reachable in
+  this sandbox).
+- **Not done / open question for product**: no in-app Terms & Conditions or
+  Privacy Policy pages exist anywhere in this codebase — both link out to
+  GoGo Xpress's real external help-center articles (same treatment Help
+  Center already had). If product wants these rendered in-app instead,
+  that's a separate, larger follow-up.
+- Committed (see this session's final report for the commit hash) — not
+  pushed, per this repo's standing rule.
+
 ## Basic Account — Transactions, Earnings, Payout Settings implemented (2026-11-28)
 
 Implemented the four requested pages for the Basic Account, reusing the
