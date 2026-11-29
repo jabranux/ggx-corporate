@@ -85,8 +85,7 @@ dropdown flyout) and none was built for it this pass.
   GoGo Xpress's real external help-center articles (same treatment Help
   Center already had). If product wants these rendered in-app instead,
   that's a separate, larger follow-up.
-- Committed (see this session's final report for the commit hash) — not
-  pushed, per this repo's standing rule.
+- Committed (`c5bb612`) — not pushed, per this repo's standing rule.
 
 ## Basic Account — Transactions, Earnings, Payout Settings implemented (2026-11-28)
 
