@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import {
   IconUserPlus, IconMail, IconRefresh, IconX, IconUserMinus,
-  IconAlertTriangle, IconCheck, IconUsers, IconLink, IconCopy,
+  IconAlertTriangle, IconCheck, IconUsers, IconLink, IconCopy, IconMailFast,
 } from '@tabler/icons-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input } from '../components/ui/Input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/Table';
-import { Dialog, ConfirmDialog } from '../components/ui/Dialog';
+import { Dialog, ConfirmDialog, Drawer } from '../components/ui/Dialog';
+import { ManagerRoleInfoBody } from '../components/ManagerRoleInfo';
 import { useAuth } from '../contexts/AuthContext';
 import { useSubAccounts } from '../contexts/SubAccountContext';
 import {
@@ -130,7 +131,10 @@ export function AccountAccess() {
     setRevokeTarget(null);
   };
 
+  const [roleInfoOpen, setRoleInfoOpen] = useState(false);
+
   const managerCount = rows.filter((u) => u.role === 'Manager' && effectiveStatus(u) === 'active').length;
+  const pendingCount = rows.filter((u) => effectiveStatus(u) === 'pending').length;
 
   return (
     <div className="p-6 space-y-6">
@@ -147,19 +151,34 @@ export function AccountAccess() {
         </Button>
       </div>
 
-      <Card>
-        <CardContent className="p-6">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-emerald-100 flex items-center justify-center">
-              <IconUsers className="w-5 h-5 text-emerald-600" />
+      <div className="grid grid-cols-2 gap-3 sm:gap-4">
+        <Card>
+          <CardContent className="p-4 sm:p-6">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                <IconUsers className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xl sm:text-2xl font-bold text-gray-900">{managerCount}</p>
+                <p className="text-xs sm:text-sm text-gray-600 truncate">Active managers</p>
+              </div>
             </div>
-            <div>
-              <p className="text-2xl font-bold text-gray-900">{managerCount}</p>
-              <p className="text-sm text-gray-600">Active managers</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4 sm:p-6">
+            <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg bg-orange-100 flex items-center justify-center flex-shrink-0">
+                <IconMailFast className="w-4 h-4 sm:w-5 sm:h-5 text-orange-600" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xl sm:text-2xl font-bold text-gray-900">{pendingCount}</p>
+                <p className="text-xs sm:text-sm text-gray-600 truncate">Pending invitations</p>
+              </div>
             </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
 
       {actionError && (
         <div className="flex items-start gap-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5">
@@ -202,7 +221,19 @@ export function AccountAccess() {
                     </TableCell>
                     <TableCell className="text-sm text-gray-600">{u.email}</TableCell>
                     <TableCell>
-                      <Badge variant={isOwnerRow ? 'info' : 'default'}>{isOwnerRow ? 'Owner' : 'Manager'}</Badge>
+                      {isOwnerRow ? (
+                        <Badge variant="info">Owner</Badge>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setRoleInfoOpen(true)}
+                          className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 rounded-full"
+                        >
+                          <Badge variant="default" className="cursor-pointer hover:bg-gray-200 transition-colors">
+                            Manager
+                          </Badge>
+                        </button>
+                      )}
                     </TableCell>
                     {showAccounts && (
                       <TableCell>
@@ -273,6 +304,19 @@ export function AccountAccess() {
           </Table>
         </CardContent>
       </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>About the Manager role</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ManagerRoleInfoBody segment={segment} subAccountsEnabled={subAccountsEnabled} />
+        </CardContent>
+      </Card>
+
+      <Drawer open={roleInfoOpen} onClose={() => setRoleInfoOpen(false)} title="About the Manager role">
+        <ManagerRoleInfoBody segment={segment} subAccountsEnabled={subAccountsEnabled} />
+      </Drawer>
 
       {/* Invite manager modal */}
       <Dialog open={inviteOpen} onClose={() => setInviteOpen(false)} size="md">
@@ -346,9 +390,10 @@ export function AccountAccess() {
           )}
 
           <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 text-xs text-gray-600 leading-relaxed">
-            Managers can book deliveries, view transactions and activity logs, use the address book, and reach
-            customer support for their assigned account(s). They cannot view earnings, payout settings, financial
-            reports, manage Account Access or Subaccounts, or activate features.
+            This invites them as a <span className="font-medium text-gray-700">Manager</span> — they can book and
+            manage deliveries, view shipments, and get transactional notifications for their assigned account(s).
+            They cannot view earnings or payout information, change account settings, invite other managers, or
+            manage Subaccounts.
           </div>
 
           {inviteError && (
