@@ -69,7 +69,7 @@ import { ClaimDetail } from './pages/ClaimDetail';
 import { SlaAlerts } from './pages/SlaAlerts';
 import { OperationsRequests } from './pages/OperationsRequests';
 import { OpsRequestDetail } from './pages/OpsRequestDetail';
-import { AccountAddOns } from './pages/AccountAddOns';
+import { MoreFeatures } from './pages/MoreFeatures';
 import { Inventory } from './pages/Inventory';
 import { Storefront } from './pages/Storefront';
 import { Promotions } from './pages/Promotions';
@@ -254,15 +254,18 @@ export const router = createBrowserRouter([
       { path: 'settings', Component: Settings },
       { path: 'account-settings', Component: AccountSettings },
 
-      // Account Add-ons — discovery surface (shared, incl. Basic). Gated feature
-      // routes render an EnablementGate when not usable for the current scope.
-      { path: 'account-add-ons', Component: AccountAddOns },
+      // More Features (formerly "Account Add-ons") — discovery surface
+      // (shared, incl. Basic). Gated feature routes render an
+      // EnablementGate when not usable for the current scope. Route path
+      // kept as-is (account-add-ons) to avoid breaking existing deep links;
+      // only the user-facing label changed.
+      { path: 'account-add-ons', Component: MoreFeatures },
       // Inventory/Storefront/Promotions are Business+-only FOR NOW (not a
       // permanent product boundary): the real Commerce backend's consolidated
       // Main Account view isn't segment-aware yet, so a Basic account's own
       // commerce data would be cross-tenant-visible to Business+ if it went
       // live (see businessModulesService.ts's BASIC_COMMERCE_PENDING_IDS,
-      // which holds these to "Coming soon" in Account Add-ons for Basic).
+      // which holds these to "Coming soon" in More Features for Basic).
       // Remove this wrapping once that backend isolation gap is closed.
       { path: 'inventory', element: <BusinessPlusOnlyRoute><Inventory /></BusinessPlusOnlyRoute> },
       { path: 'storefront', element: <BusinessPlusOnlyRoute><Storefront /></BusinessPlusOnlyRoute> },

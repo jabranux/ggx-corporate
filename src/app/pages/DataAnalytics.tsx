@@ -216,7 +216,7 @@ export function DataAnalytics() {
             </div>
             <Link to="/dashboard/account-add-ons">
               <Button size="sm" className="bg-violet-600 hover:bg-violet-700 text-white">
-                Enable Advanced Analytics in Add-ons →
+                Enable Advanced Analytics in More Features →
               </Button>
             </Link>
           </div>

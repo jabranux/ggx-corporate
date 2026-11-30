@@ -5,7 +5,6 @@ import {
   IconUpload,
   IconReceipt,
   IconChartBar,
-  IconCode,
   IconMessage,
   IconBuilding,
   IconMapPin,
@@ -105,10 +104,6 @@ const standardAccountNavigation: NavItem[] = [
     { name: 'Subaccounts',   href: '/dashboard/subaccounts',  icon: IconBuilding },
     { name: 'Address Book',  href: '/dashboard/address-book', icon: IconMapPin },
   ]),
-  grp('Integrations', [
-    { name: 'API Integration', href: '/dashboard/api-access', icon: IconCode },
-    { name: 'Shopify',         href: '/dashboard/shopify',    icon: IconBuildingStore },
-  ]),
   grp('System', [
     { name: 'Notifications', href: '/dashboard/notifications', icon: IconBell },
     { name: 'Settings',      href: '/dashboard/settings',      icon: IconSettings },
@@ -142,10 +137,6 @@ const mainAccountNavigation: NavItem[] = [
     { name: 'Users & Permissions', href: '/dashboard/users-permissions', icon: IconUsers },
     { name: 'Address Book',        href: '/dashboard/address-book',      icon: IconMapPin },
   ]),
-  grp('Integrations', [
-    { name: 'API Integration', href: '/dashboard/api-access', icon: IconCode },
-    { name: 'Shopify',         href: '/dashboard/shopify',    icon: IconBuildingStore },
-  ]),
   grp('System', [
     { name: 'Notifications', href: '/dashboard/notifications', icon: IconBell },
     { name: 'Settings',      href: '/dashboard/settings',      icon: IconSettings },
@@ -172,10 +163,6 @@ const subaccountNavigation: NavItem[] = [
     { name: 'Account Access',  href: '/dashboard/account-access', icon: IconUserPlus },
     { name: 'Address Book',    href: '/dashboard/address-book', icon: IconMapPin },
   ]),
-  grp('Integrations', [
-    { name: 'API Integration', href: '/dashboard/api-access', icon: IconCode },
-    { name: 'Shopify',         href: '/dashboard/shopify',    icon: IconBuildingStore },
-  ]),
   grp('System', [
     { name: 'Notifications', href: '/dashboard/notifications', icon: IconBell },
     { name: 'Settings',      href: '/dashboard/settings',      icon: IconSettings },
@@ -198,12 +185,6 @@ const managerNavigation: NavItem[] = [
   grp('Analytics & Reports', [
     { name: 'Analytics', href: '/dashboard/analytics', icon: IconChartBar },
     { name: 'Reports',   href: '/dashboard/reports',   icon: IconFileText },
-  ]),
-  // Managers see Integrations scoped to their assigned subaccount: API
-  // Integration (logs/config) + Shopify connection state.
-  grp('Integrations', [
-    { name: 'API Integration', href: '/dashboard/api-access', icon: IconCode },
-    { name: 'Shopify',         href: '/dashboard/shopify',    icon: IconBuildingStore },
   ]),
   grp('System', [
     { name: 'Notifications', href: '/dashboard/notifications', icon: IconBell },
@@ -243,10 +224,11 @@ export function RootLayout() {
     : subaccountNavigation;
 
   // Progressive reveal (docs/business_plus_modules.md → Navigation):
-  //  - "Account Add-ons" lives in the Account Management group (discovery surface).
+  //  - "More Features" (formerly "Account Add-ons") lives in the Account
+  //    Management group (discovery surface).
   //  - A Commerce group appears only when Inventory/Storefront are enabled for the
   //    current scope. Enabled add-ons get their own sidebar page; others stay in
-  //    Account Add-ons only.
+  //    More Features only.
   const moduleCtx = useModuleAccessContext();
   const inventoryEnabled = getFeatureStateSync('inventory', moduleCtx.scopeAccountId).enabled;
   const storefrontEnabled = getFeatureStateSync('storefront', moduleCtx.scopeAccountId).enabled;
@@ -258,7 +240,7 @@ export function RootLayout() {
     ...(storefrontEnabled ? [{ name: 'Promotions', href: '/dashboard/promotions', icon: IconDiscount2 }] : []),
   ];
 
-  const addOnsChild: NavChild = { name: 'Account Add-ons', href: '/dashboard/account-add-ons', icon: IconApps };
+  const addOnsChild: NavChild = { name: 'More Features', href: '/dashboard/account-add-ons', icon: IconApps };
 
   const finalNavigation: NavItem[] = [];
   let addOnsInjected = false;

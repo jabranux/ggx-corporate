@@ -62,7 +62,7 @@ function buildBasicNavigation(commerceChildren: NavChild[], isOwner: boolean): (
     { name: 'Account Management', children: [
       ...(isOwner ? [{ name: 'Account Access', href: '/dashboard/account-access', icon: IconUserPlus }] : []),
       { name: 'Address Book', href: '/dashboard/address-book', icon: IconMapPin },
-      { name: 'Account Add-ons', href: '/dashboard/account-add-ons', icon: IconApps },
+      { name: 'More Features', href: '/dashboard/account-add-ons', icon: IconApps },
     ] },
   ];
   if (commerceChildren.length > 0) {

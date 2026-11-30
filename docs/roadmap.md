@@ -62,11 +62,14 @@ source-of-truth logic.
 - Service layer migration is complete for non-config UI consumers; intentional
   exceptions are documented in `service_layer_rules.md`.
 - Sidebar IA cleanup is complete: grouped Operations, Analytics & Reports, Finance,
-  Account Management (with Add-ons), Integrations, and System are all in place;
+  Account Management (with More Features), and System are all in place;
   Commerce group appears conditionally when Inventory/Storefront are enabled.
+  The former top-level Integrations group (API Integration, Shopify) was
+  removed 2026-12-01 — both are now reached from More Features instead.
 - In-app spreadsheet booking is complete: orders created from the spreadsheet
   confirm inline (no separate review page). Upload File behavior is preserved.
-- Account Add-ons replaced the old Business Modules discovery surface.
+- Account Add-ons replaced the old Business Modules discovery surface; its
+  page was renamed **More Features** 2026-12-01 (route/model name unchanged).
 - Inventory, Storefront, On-Demand, Advanced Analytics, Custom Reports, and
   Consolidated Billing have module/access rules.
 - Inventory CRUD/import/export and spreadsheet product attachment are implemented
@@ -87,7 +90,13 @@ source-of-truth logic.
 
 ## Guardrails
 
-- Keep Account Add-ons and Integrations separate.
+- Account Add-ons (the contract/approval activation model) and
+  Same Day Delivery / Integrations (status-only, own existing services) stay
+  logically separate even though they're now surfaced on the same **More
+  Features** page (renamed from "Account Add-ons") — see
+  `docs/business_plus_modules.md` and `docs/context/business-plus-addons.md`.
+  The former top-level Integrations sidebar group is removed per an explicit
+  2026-12-01 request.
 - Do not introduce individual booking as a core GGX Corporate workflow.
 - Preserve Upload File behavior while improving spreadsheet booking.
 - Keep rates, fees, financial totals, eligibility, SLA, analytics totals, and

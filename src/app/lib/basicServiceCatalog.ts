@@ -67,7 +67,7 @@ export interface BasicServiceItem {
    * Analytics). KYC answers only re-rank within this pool to choose the top
    * 4 (primary) and next up to 5 (secondary) — the same item never appears
    * in both. Transactional utility pages (Earnings, Address Book, Payout
-   * Settings, Support Tickets, Account Add-ons) are deliberately left
+   * Settings, Support Tickets, More Features) are deliberately left
    * unflagged so they never surface in either row, staying reachable only
    * through "View all" (which always lists the complete, ungated catalog).
    */
@@ -162,7 +162,7 @@ export const CATALOG: BasicServiceItem[] = [
     tags: ['everyone'], baseWeight: 3,
   },
   {
-    id: 'account-add-ons', label: 'Account Add-ons', description: 'Discover and activate more account features.',
+    id: 'account-add-ons', label: 'More Features', description: 'Discover and activate more account features.',
     icon: IconApps, href: '/dashboard/account-add-ons', category: 'Account',
     tags: ['everyone'], baseWeight: 2,
   },

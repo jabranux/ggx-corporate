@@ -66,27 +66,38 @@ changes with access status.
 The single source of truth for status → CTA is
 `businessModulesService.resolveCta()`. UI must not re-derive CTA text.
 
-## Account Add-ons page (user-facing label)
+## More Features page (user-facing label)
 
-- **User-facing name:** **Account Add-ons** (route `/dashboard/account-add-ons`).
-  Lives in the **Account Management** sidebar group.
-- **Intro copy:** "Add optional capabilities to your account. Some add-ons may
-  require setup, approval, service coverage, or contract updates."
-- **Curated, not a full catalog.** Account Add-ons shows ONLY capabilities that
-  are optional, gated, requestable, contract-based, require setup/approval/
-  dependencies, or aren't fully available yet. **Do not** list default / always-
-  available features. Enabled add-ons still appear here with `enabled` status +
-  an Open/Manage CTA; their work area is a dedicated sidebar page (revealed once
-  enabled) or lives inside the relevant existing workflow (e.g. On-Demand becomes
-  a booking/delivery service type, not its own page).
+- **User-facing name:** **More Features** (renamed from "Account Add-ons";
+  route unchanged — `/dashboard/account-add-ons`). Lives in the **Account
+  Management** sidebar group.
+- **Intro copy:** "Explore additional tools, services, and integrations. Some
+  features may require setup, approval, or contract updates."
+- **Curated, not a full catalog.** The Account Add-ons section of this page
+  (Account & Scale / Delivery Services' On-Demand Delivery / Commerce /
+  Advanced) shows ONLY capabilities that are optional, gated, requestable,
+  contract-based, require setup/approval/dependencies, or aren't fully
+  available yet — status/CTA for those still come from
+  `businessModulesService`. **Do not** list default / always-available
+  features there. Enabled add-ons still appear with `enabled` status + an
+  Open/Manage CTA; their work area is a dedicated sidebar page (revealed once
+  enabled) or lives inside the relevant existing workflow (e.g. On-Demand
+  becomes a booking/delivery service type, not its own page).
+- **Same Day Delivery** (in Delivery Services) and **Integrations** (API
+  Integration, Shopify) are also surfaced on this page, but are NOT part of
+  the Account Add-ons activation model — see below.
 - Categories shown as catalog sections with a clear divider between them; cards
-  laid out up to 4 per row.
+  laid out up to 4 per row. No per-card category label (the section heading
+  already states it).
+- **Section order:** Account & Scale → Delivery Services → Commerce →
+  Integrations → Advanced.
 
 ### Module card fields
 
-module name · category · short description · status · contract/access note ·
-dependency note · primary CTA. (The "available for / roles" line was removed from
-the card — that detail lives in this doc / the add-on's own area.)
+module name · short description · status · contract/access note · dependency
+note · primary CTA. (No per-card category label — removed in favor of the
+section heading. The "available for / roles" line was removed earlier — that
+detail lives in this doc / the add-on's own area.)
 
 ## Account Add-ons catalog (curated)
 
@@ -95,7 +106,7 @@ the card — that detail lives in this doc / the add-on's own area.)
   "Requires Subaccounts" CTA until Subaccounts is enabled; once on → "Request
   activation"). This is the `dependencyPassive` pattern: the prerequisite is
   enabled elsewhere, so the dependency CTA is informational, not actionable.
-- **Delivery Services** — **On-Demand Delivery** only (separate from Same-Day;
+- **Delivery Services** — **On-Demand Delivery** (separate from Same-Day;
   immediate, non-consolidated; approval/contract/coverage-gated → "Submit
   request"). See `service_type_rules.md`.
 - **Commerce** — **Inventory** (self-enable); **Storefront** (requires Inventory
@@ -104,25 +115,51 @@ the card — that detail lives in this doc / the add-on's own area.)
   distinct from dashboard Basic Analytics); **Custom Reports** (beyond fixed Basic
   Reports templates).
 
-**Not in Add-ons** (always-available or covered elsewhere): Same-Day Delivery,
+**Not in this catalog** (always-available, or surfaced on the page without
+going through the activation model — see below): Same-Day Delivery,
 High-Volume Pickup, Special Pickup Support, Shopify, API Integration, Webhooks
 (comes with API Integration), External Store Integration (overlaps Shopify/API),
 Product-linked Booking (comes with Inventory), Branch/Brand Management (overlaps
 Subaccounts for now), and all default Core Workspace / Booking Tools features.
 
-**Integrations** (Shopify, API Integration) stay in their **own sidebar group**,
-not in Account Add-ons.
+## Same Day Delivery and Integrations on the More Features page
+
+These are surfaced on More Features for discoverability, but are each driven
+by their own existing service, not `businessModulesService`, and their CTAs
+navigate straight to their own existing page/flow rather than opening the
+Account Add-ons activation dialog:
+
+- **Same Day Delivery** (Delivery Services section) — Basic reads the real
+  enrollment status from `basicSameDayEnrollment.ts` (enabled → no CTA;
+  not enrolled/rejected → **Join** → `/dashboard/same-day-delivery`, the
+  existing enrollment flow; pending → disabled "Request submitted"). Business+
+  has no enrollment flow of its own yet, so it reads as **Coming soon** — open
+  product question, not an invented rule.
+- **Integrations section** (API Integration, Shopify) — replaces the old
+  top-level **Integrations** sidebar group, which is removed. Both keep their
+  existing dedicated pages/routes (`/dashboard/api-access`, `/dashboard/shopify`
+  for Business+; `/dashboard/basic-api-integration`, `/dashboard/basic-shopify`
+  for Basic) and functionality unchanged — only their entry point moved onto
+  this page. Business+ Shopify status reflects the real connected-store lookup
+  (`shopifyService.getConnectedStore`); API Integration has no connect/
+  disconnect state, so it reads as **Available** → **Open**. Basic's dedicated
+  pages for both are still "coming soon" stubs, so both cards read **Coming
+  soon** for Basic.
+- Neither participates in the page's All/Active/Available/Locked filter
+  dropdown (that filter is scoped to the Account Add-ons activation model) —
+  both always render.
 
 ## Navigation / progressive reveal
 
 - Keep the sidebar focused on **active/included + configured** features.
-- **Account Add-ons** (under Account Management) is the discovery surface.
+- **More Features** (under Account Management) is the discovery surface.
 - Optional add-ons appear in the sidebar only after they are enabled (e.g.
-  **Commerce** group with Inventory/Storefront), while remaining listed in Account
-  Add-ons as `enabled`.
-- Extend the current IA safely before forcing a larger one. Current groups
-  (Operations / Analytics & Reports / Finance / Account Management / Integrations /
-  System) are extended, not rebuilt.
+  **Commerce** group with Inventory/Storefront), while remaining listed in
+  More Features as `enabled`.
+- The old top-level **Integrations** sidebar group (API Integration, Shopify)
+  is removed — both are reachable from More Features instead, and keep their
+  existing dedicated pages. Current groups (Operations / Analytics & Reports /
+  Finance / Account Management / System) are extended, not rebuilt.
 
 ## Account / subaccount rules (summary)
 

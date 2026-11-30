@@ -21,7 +21,7 @@ interface BasicAccountDrawerProps {
   onClose: () => void;
   displayName: string;
   displayEmail: string;
-  /** Additional activated add-on features (e.g. Inventory, Storefront) shown alongside Account Add-ons. */
+  /** Additional activated add-on features (e.g. Inventory, Storefront) shown alongside More Features. */
   moreServices: DrawerLink[];
   onLogout: () => void;
   /** Owner vs Manager (navigation spec §3) — gates Payout Settings, Rewards &
@@ -35,7 +35,7 @@ const OWNER_ONLY_ACCOUNT_LINKS: DrawerLink[] = [
 
 const ACCOUNT_LINKS: DrawerLink[] = [
   { name: 'Address Book', href: '/dashboard/address-book', icon: IconMapPin },
-  { name: 'Account Add-ons', href: '/dashboard/account-add-ons', icon: IconApps },
+  { name: 'More Features', href: '/dashboard/account-add-ons', icon: IconApps },
 ];
 
 const OWNER_ONLY_FINANCE_LINKS: DrawerLink[] = [

@@ -366,7 +366,7 @@ export function BulkSpreadsheet() {
                   onClick={() => navigate('/dashboard/account-add-ons')}
                   className="mt-1 font-medium text-blue-700 hover:text-blue-800 hover:underline cursor-pointer"
                 >
-                  View Account Add-ons
+                  View More Features
                 </button>
               </div>
             </div>

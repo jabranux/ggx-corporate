@@ -10,8 +10,11 @@ project truth.
 - The app is a business logistics dashboard for bulk operations, not an individual
   customer booking app.
 - Main Account, Subaccount, and Manager scoping are core product rules.
-- Account Add-ons is the current discovery/activation surface for optional
-  capabilities. The older "Business Modules" label is historical/internal.
+- **More Features** (renamed from "Account Add-ons" 2026-12-01; route and
+  underlying catalog/model name unchanged) is the current discovery/activation
+  surface for optional capabilities, plus Same Day Delivery and Integrations
+  (API Integration, Shopify) — see `docs/context/business-plus-addons.md`. The
+  older "Business Modules" label is historical/internal.
 
 ## App State
 

@@ -3,6 +3,104 @@
 > Lightweight resume/checkpoint file. Detailed June 2026 history was archived to
 > `docs/archive/session_log_2026-06.md`.
 
+## Account Add-ons renamed "More Features" + Same Day Delivery/Integrations merged in (2026-12-01)
+
+Implemented the full requested UX flow change per an explicit spec: renamed the
+page, added Same Day Delivery to Delivery Services, added a new Integrations
+section (API Integration, Shopify), removed the old top-level Integrations
+sidebar group, and reordered sections. Route path (`/dashboard/account-add-ons`)
+and the underlying Account Add-ons catalog/model name are unchanged — only the
+user-facing page name and layout changed.
+
+- **Renamed page** `pages/AccountAddOns.tsx` → `pages/MoreFeatures.tsx`
+  (`AccountAddOns()` → `MoreFeatures()`), h1 "More Features", new intro copy
+  exactly as specified. Updated every user-facing "Account Add-ons" reference
+  app-wide to "More Features": sidebar nav label (`RootLayout.tsx`,
+  `BasicCorporateLayout.tsx`, `BasicAccountDrawer.tsx` mobile drawer,
+  `basicServiceCatalog.ts`'s "View all" catalog entry), `EnablementGate.tsx`'s
+  back-link, and the "Enable in Add-ons"-style CTA copy on
+  `BulkSpreadsheet.tsx`/`Reports.tsx`/`DataAnalytics.tsx`. Route slug and the
+  `businessModulesService`/`data/businessModules.ts` catalog/model naming
+  ("Account Add-ons") were deliberately left as-is — only the page's display
+  name and the app's user-facing references to it changed, to avoid breaking
+  existing deep links and keep the diff scoped.
+- **New `components/FeatureCard.tsx`** (shared component library, per the
+  design-system rule): same visual design as `ModuleCard` (icon chip, name,
+  status badge, description, optional note, status-driven CTA) but for
+  features whose status/CTA come from their own existing service rather than
+  `businessModulesService`'s activation model. Used for Same Day Delivery, API
+  Integration, and Shopify — their CTAs navigate straight to the existing
+  dedicated pages/flows, never opening the Account Add-ons activation dialog.
+- **Same Day Delivery** (in the Delivery Services section, alongside On-Demand
+  Delivery): Basic reads the real status from `lib/basicSameDayEnrollment.ts`
+  (`approved` → "Enabled", no CTA per spec; `not_enrolled`/`rejected` →
+  "Join" CTA → the existing `/dashboard/same-day-delivery` enrollment flow;
+  `pending` → disabled "Request submitted"). **Business+ has no Same Day
+  Delivery enrollment flow anywhere in this codebase** — flagged rather than
+  invented: shows "Coming soon" (disabled) with a note, open product question.
+- **New Integrations section** (API Integration, Shopify) — positioned
+  between Commerce and Advanced per the spec's exact section order (Account &
+  Scale → Delivery Services → Commerce → Integrations → Advanced). Business+:
+  API Integration always reads "Available"/"Open" (no connect/disconnect
+  state exists for it); Shopify reads the real connected-store status via
+  `shopifyService.getConnectedStore`/`getStoreStatusLabel` (same lookup the
+  dedicated Shopify page itself uses) → "Connected"/"Needs attention"/
+  "Disconnected" with "Open", or "Not connected" with "Connect" — both CTAs
+  navigate to the existing dedicated pages (`/dashboard/api-access`,
+  `/dashboard/shopify`), never a dialog. Basic: both already have "coming
+  soon" stub pages (`BasicApiIntegrationPage`/`BasicShopifyPage`), so both
+  cards read "Coming soon" there too. Neither card is filtered by the page's
+  All/Active/Available/Locked dropdown — both always render, by design (that
+  filter is scoped to the Account Add-ons activation-status model).
+- **Sidebar cleanup**: removed the old top-level `grp('Integrations', …)`
+  group (API Integration, Shopify) from all four Business+ navigation arrays
+  in `RootLayout.tsx` (standard/main/subaccount/manager). Basic's sidebar
+  never had this group to begin with (confirmed by reading
+  `BasicCorporateLayout.tsx`) — nothing to remove there. Both dedicated pages/
+  routes are fully retained and unchanged; only their sidebar entry point
+  moved onto the More Features page.
+- **`ModuleCard.tsx`**: removed the small uppercase category label above each
+  card's name (redundant with the section `<h2>` heading) — applies to every
+  card on the page, generic Account Add-ons cards included, per the spec's
+  explicit instruction #6.
+- **Docs updated** to match (rules/roadmap changed, not just code):
+  `docs/business_plus_modules.md` (master spec — page section rewritten),
+  `docs/context/business-plus-addons.md`, `docs/product_rules.md`,
+  `docs/context/current-state.md`, `docs/roadmap.md` (guardrail rewording +
+  completed-highlights note). Did not touch `docs/archive/session_log_2026-06.md`
+  (historical record) or the internal Design System reference pages
+  (`design-system/sections/*`, `componentRegistry.ts`) — those still describe
+  the underlying Account Add-ons card/model correctly; only the page's display
+  name changed, which they don't assert.
+- `npm run typecheck` and `npm run build` clean (same pre-existing chunk-size
+  warning only, unrelated).
+- **Verified live in the browser** (port 18030, desktop 1024px + mobile
+  375px), both segments via the `ggx.auth` localStorage session-swap
+  workaround: Basic — section order (Delivery Services → Commerce →
+  Integrations, since Basic has no Account & Scale/Advanced), Same Day
+  Delivery "Available"/"Join" → clicked through to the real
+  `/dashboard/same-day-delivery` enrollment page, both Integration cards
+  "Coming soon". Business+ (Main Account, admin) — full section order
+  (Account & Scale → Delivery Services → Commerce → Integrations →
+  Advanced), Same Day Delivery "Coming soon", API Integration "Available" →
+  clicked "Open" → landed on the real `/dashboard/api-access` page, Shopify
+  "Not connected" → clicked "Connect" → landed on the real
+  `/dashboard/shopify` page. Confirmed via `document.querySelectorAll('nav a')`
+  that no sidebar link to `/dashboard/api-access` or `/dashboard/shopify`
+  remains. Re-tested the All/Active/Available/Locked filter dropdown
+  (`available`) — Integrations/Same Day Delivery correctly stayed visible
+  while filtered-out Account Add-ons cards hid, no console errors.
+- **Not done / deliberate scope limits**: the route path
+  (`/dashboard/account-add-ons`) was NOT renamed — the task asked to rename
+  "across navigation menus, page headers, and references," which this reads
+  as user-facing text, not the URL; flag if a URL rename is also wanted. Did
+  not attempt to make Same Day Delivery/Integrations participate in the
+  status filter dropdown (always-shown instead) — not explicitly requested
+  and the filter's status vocabulary doesn't map cleanly onto a "connected/
+  not connected" or "coming soon pending a flow" model. Business+ Same Day
+  Delivery enrollment is an open product question, not resolved here.
+- Not committed yet — pending the user's go-ahead.
+
 ## Account Access, roles, transaction attribution/activity log, notifications (2026-11-30)
 
 Implemented, in one pass, the full navigation/permissions spec covering: Account

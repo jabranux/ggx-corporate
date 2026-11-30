@@ -66,10 +66,7 @@ export function ModuleCard({
               <ModuleIcon className="w-[18px] h-[18px] text-gray-500" />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">
-                {module.categoryLabel}
-              </p>
-              <h3 className="text-sm font-semibold text-gray-900 mt-0.5 leading-snug">{def.name}</h3>
+              <h3 className="text-sm font-semibold text-gray-900 leading-snug">{def.name}</h3>
             </div>
           </div>
           <Badge variant={statusMeta.variant} className="flex-shrink-0">{statusMeta.label}</Badge>
