@@ -111,6 +111,16 @@ bulk-first.
 - Do not include `Co-Authored-By` trailers.
 - Do not push to remote unless explicitly instructed.
 
+## Release Policy
+
+- Before any push to remote, update the `/changelog` page
+  (`src/app/pages/Changelog.tsx`) to reflect what is being pushed.
+- The changelog update must be committed before, or together with, the commit(s)
+  being pushed — never push without it.
+- This applies to every push, not just feature work: fixes, docs-driven behavior
+  changes, and roadmap-driven changes all count if they are part of what's being
+  pushed.
+
 ## Response Format After Completing A Task
 
 1. **Done** - what was completed
