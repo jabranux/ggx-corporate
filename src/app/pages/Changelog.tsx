@@ -281,7 +281,7 @@ function AccountTypeVisual() {
 
 const CHANGELOG: ChangelogGroup[] = [
   {
-    period: 'December 1, 2026',
+    period: 'November 30, 2026',
     entries: [
       {
         title: '"More Features" replaces "Account Add-ons"',
@@ -303,11 +303,6 @@ const CHANGELOG: ChangelogGroup[] = [
         why: 'Bringing every discoverable add-on into one page — including the ones that used to live in their own sidebar section — makes it easier to see everything available to your account in a single pass, instead of hunting across several menus.',
         accountNote: 'Same Day Delivery shows your real enrollment status for Basic accounts, but reads "Coming soon" for Business+, since no enrollment flow exists there yet.',
       },
-    ],
-  },
-  {
-    period: 'November 30, 2026',
-    entries: [
       {
         title: 'Account Access for team collaboration',
         tagline: 'Owners can invite teammates to help run the account, with scoped Manager permissions.',
@@ -318,6 +313,7 @@ const CHANGELOG: ChangelogGroup[] = [
         major: true,
         whatChanged: [
           { label: 'Account Access', text: 'Owners can now invite teammates by email and grant Manager-level access to specific accounts — separate from Subaccounts.' },
+          { label: 'Decoupled from Subaccounts', text: 'Account Access is about managing who can act on an account; Subaccounts is about adding entirely new accounts under the main account. The two are independent, and neither is required for the other.' },
           { label: 'Booking attribution', text: 'Transactions now show who booked each shipment, plus a new Activity Log for claims and cancellations.' },
           { label: 'Notifications', text: 'Each teammate’s read/unread status is now their own, with an independent account filter.' },
         ],
