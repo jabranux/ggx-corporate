@@ -58,3 +58,18 @@ export const BASIC_POUCH_SIZES: BasicPouchSizeDef[] = [
 export function getBasicPouchSize(key: BasicPouchSizeKey): BasicPouchSizeDef {
   return BASIC_POUCH_SIZES.find((s) => s.key === key) ?? BASIC_POUCH_SIZES[0];
 }
+
+/**
+ * Packaging selection for the single-booking Item Details step: one of the
+ * predefined pouch/box sizes above, or 'own' (the sender supplies their own
+ * packaging and enters its dimensions/weight instead — see
+ * `basicBookingDraft.ts`'s `OwnPackagingDims`). Kept as a separate union
+ * rather than widening `BasicPouchSizeKey` itself, so `BASIC_POUCH_SIZES`
+ * (the predefined-card list) and `BASIC_POUCH_FEE` stay exactly as they were.
+ */
+export type PackagingSelection = BasicPouchSizeKey | 'own';
+
+/** Display label for any packaging selection, predefined or Own Packaging. */
+export function getPackagingLabel(key: PackagingSelection): string {
+  return key === 'own' ? 'Own Packaging' : getBasicPouchSize(key).label;
+}

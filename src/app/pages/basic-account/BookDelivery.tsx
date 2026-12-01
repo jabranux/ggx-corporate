@@ -63,6 +63,7 @@ import {
 } from '../../lib/basicPickupScheduling';
 import { classifyRegion } from '../../lib/checkoutEstimates';
 import { computeBookingTotals } from '../../lib/basicBookingTotals';
+import { isOwnPackagingDimsValid } from '../../lib/bookingFees';
 import type { BookingDraft } from '../../lib/basicBookingDraft';
 import type { DeliveryServiceType } from '../../services/transactionService';
 import { BookingAddressSection, isCompleteAddress } from '../../components/BookingAddressSection';
@@ -238,6 +239,7 @@ export function BookDelivery({ serviceTypeLock, embedded = false }: BookDelivery
   const codAmountNum = Number(draft.merchandiseCod.amount);
   const codValid = !draft.merchandiseCod.enabled
     || (draft.merchandiseCod.amount.trim() !== '' && Number.isFinite(codAmountNum) && codAmountNum >= 0);
+  const ownPackagingValid = draft.pouchSize !== 'own' || isOwnPackagingDimsValid(draft.ownPackagingDims);
 
   const addressesComplete = isCompleteAddress(draft.pickupAddress) && isCompleteAddress(draft.recipientAddress);
   // A pickup date is only ever needed for a Rider Pickup under Standard or
@@ -253,7 +255,7 @@ export function BookDelivery({ serviceTypeLock, embedded = false }: BookDelivery
   const pickupDateSet = Boolean(draft.pickupDate);
   const pickupDateStale = pickupDateRequired && pickupDateSet && !isPickupDateSelectable(draft.pickupDate!, pickupCutoffHour);
   const pickupDateComplete = !pickupDateRequired || (pickupDateSet && !pickupDateStale);
-  const itemDetailsValid = Boolean(draft.itemDescription.trim()) && declaredValueValid && codValid;
+  const itemDetailsValid = Boolean(draft.itemDescription.trim()) && declaredValueValid && codValid && ownPackagingValid;
 
   const canConfirm = Boolean(addressesComplete && pickupDateComplete && !addressFormOpen && itemDetailsValid
     && (!serviceTypeLock || serviceable));
@@ -270,6 +272,8 @@ export function BookDelivery({ serviceTypeLock, embedded = false }: BookDelivery
     ? 'Choose a pickup date to continue.'
     : !draft.itemDescription.trim()
     ? 'Add an item description to continue.'
+    : !ownPackagingValid
+    ? 'Enter your package’s length, width, height, and weight to continue.'
     : !declaredValueValid
     ? 'Declared value must be 0 or greater.'
     : !codValid
@@ -292,6 +296,8 @@ export function BookDelivery({ serviceTypeLock, embedded = false }: BookDelivery
       : 'Choose a pickup date to continue.',
     !draft.itemDescription.trim()
       ? 'Add an item description to continue.'
+      : !ownPackagingValid
+      ? 'Enter your package’s length, width, height, and weight to continue.'
       : !declaredValueValid
       ? 'Declared value must be 0 or greater.'
       : 'Enter a valid Cash on Delivery amount (0 or greater).',
@@ -449,6 +455,8 @@ export function BookDelivery({ serviceTypeLock, embedded = false }: BookDelivery
       onItemDescriptionChange={(v) => updateDraft({ itemDescription: v })}
       pouchSize={draft.pouchSize}
       onPouchSizeChange={(v) => updateDraft({ pouchSize: v })}
+      ownPackagingDims={draft.ownPackagingDims}
+      onOwnPackagingDimsChange={(v) => updateDraft({ ownPackagingDims: v })}
       declaredValue={draft.declaredValue}
       onDeclaredValueChange={(v) => updateDraft({ declaredValue: v })}
       codEnabled={draft.merchandiseCod.enabled}

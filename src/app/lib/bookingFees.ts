@@ -12,7 +12,8 @@
 
 import type { BookingRow } from './bookingValidation';
 import type { ServiceTypeKey } from '../data/serviceTypes';
-import { BASIC_POUCH_SIZES, type BasicPouchSizeKey } from './basicPouchSizes';
+import { BASIC_POUCH_SIZES, type BasicPouchSizeKey, type PackagingSelection } from './basicPouchSizes';
+import type { OwnPackagingDims } from './basicBookingDraft';
 
 const SIZE_FEE: Record<string, number> = {
   SMALL: 80, MEDIUM: 120, LARGE: 180, BOX: 250, OVERSIZED: 350,
@@ -49,6 +50,33 @@ export function computeItemProtectionFee(declaredValue: number): number {
 export const BASIC_POUCH_FEE: Record<BasicPouchSizeKey, number> = Object.fromEntries(
   BASIC_POUCH_SIZES.map((s) => [s.key, s.price]),
 ) as Record<BasicPouchSizeKey, number>;
+
+/** True once every Own Packaging dimension/weight field is a strictly positive number. */
+export function isOwnPackagingDimsValid(dims: OwnPackagingDims): boolean {
+  return [dims.lengthCm, dims.widthCm, dims.heightCm, dims.weightKg].every((s) => {
+    const n = parseFloat(s);
+    return Number.isFinite(n) && n > 0;
+  });
+}
+
+/**
+ * Own Packaging dimensional-weight pricing for the GGX Basic single-booking
+ * flow — the SAME formula and ₱35/kg rate already established for the
+ * Business+ bulk CUSTOM parcel size above (`estimateRowFee`), reused rather
+ * than invented per product instruction: chargeable weight = max(actual
+ * weight, volumetric weight = L×W×H÷5000). Returns `null` until all four
+ * fields are valid positive numbers.
+ */
+export function computeOwnPackagingFee(dims: OwnPackagingDims): number | null {
+  if (!isOwnPackagingDimsValid(dims)) return null;
+  const l = parseFloat(dims.lengthCm);
+  const w = parseFloat(dims.widthCm);
+  const h = parseFloat(dims.heightCm);
+  const wt = parseFloat(dims.weightKg);
+  const volumetricWeight = (l * w * h) / 5000;
+  const chargeableWeight = Math.max(wt, volumetricWeight);
+  return Math.ceil(chargeableWeight * 35);
+}
 
 export interface RowFeeBreakdown {
   baseFee: number;
@@ -119,12 +147,16 @@ export interface FeeEstimate {
  * fee formula when `protectionTier` is `'paid'`.
  */
 export function estimateBasicBookingFee(input: {
-  pouchSize: BasicPouchSizeKey;
+  pouchSize: PackagingSelection;
   serviceType: ServiceTypeKey;
   coveredValue: number;
   protectionTier: 'free' | 'paid';
+  /** Required (and only used) while `pouchSize === 'own'`. */
+  ownPackagingDims?: OwnPackagingDims;
 }): RowFeeBreakdown {
-  const baseFee = BASIC_POUCH_FEE[input.pouchSize] ?? BASIC_POUCH_FEE.small;
+  const baseFee = input.pouchSize === 'own'
+    ? (input.ownPackagingDims ? computeOwnPackagingFee(input.ownPackagingDims) ?? 0 : 0)
+    : (BASIC_POUCH_FEE[input.pouchSize] ?? BASIC_POUCH_FEE.small);
   const serviceSurcharge = SERVICE_SURCHARGE[input.serviceType] ?? 0;
   const itemProtection = input.protectionTier === 'paid' ? computeItemProtectionFee(input.coveredValue) : 0;
   return { baseFee, serviceSurcharge, itemProtection, total: baseFee + serviceSurcharge + itemProtection };

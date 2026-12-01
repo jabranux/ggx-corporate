@@ -33,24 +33,32 @@
  *    caller (the Accordion's own section card) that already provides one.
  */
 import { useState } from 'react';
-import { IconShieldCheck, IconShieldPlus, IconCash, IconCircleCheckFilled, IconInfoCircle } from '@tabler/icons-react';
+import { IconShieldCheck, IconShieldPlus, IconCash, IconCircleCheckFilled, IconInfoCircle, IconPackage } from '@tabler/icons-react';
 import { Card, CardContent } from './ui/Card';
 import { Alert } from './ui/Alert';
 import { Input } from './ui/Input';
 import { Switch } from './ui/Switch';
 import { Popover } from './ui/Popover';
-import { BASIC_POUCH_SIZES, type BasicPouchSizeKey } from '../lib/basicPouchSizes';
+import { Badge } from './ui/Badge';
+import { BASIC_POUCH_SIZES, type PackagingSelection } from '../lib/basicPouchSizes';
 import { BASIC_ITEM_CATEGORIES, type BasicItemCategory } from '../lib/basicItemCategories';
-import type { ItemProtectionTier, FirstMile } from '../lib/basicBookingDraft';
+import { computeOwnPackagingFee } from '../lib/bookingFees';
+import type { ItemProtectionTier, FirstMile, OwnPackagingDims } from '../lib/basicBookingDraft';
 import { cn } from '../lib/utils';
+
+/** Independently removable once the introductory period ends — flip to `false` to drop the badge without touching layout (see this component's Own Packaging card below). */
+const SHOW_OWN_PACKAGING_NEW_BADGE = true;
 
 export interface BookingItemDetailsSectionProps {
   /** Gates the packaging-instructions note below — a rider only brings a pouch/waybill when there's a rider pickup to bring it on. */
   firstMile: FirstMile;
   itemDescription: string;
   onItemDescriptionChange: (v: string) => void;
-  pouchSize: BasicPouchSizeKey;
-  onPouchSizeChange: (v: BasicPouchSizeKey) => void;
+  pouchSize: PackagingSelection;
+  onPouchSizeChange: (v: PackagingSelection) => void;
+  /** Only meaningful while `pouchSize === 'own'`. */
+  ownPackagingDims: OwnPackagingDims;
+  onOwnPackagingDimsChange: (v: OwnPackagingDims) => void;
   declaredValue: string;
   onDeclaredValueChange: (v: string) => void;
   codEnabled: boolean;
@@ -75,6 +83,8 @@ export function BookingItemDetailsSection({
   onItemDescriptionChange,
   pouchSize,
   onPouchSizeChange,
+  ownPackagingDims,
+  onOwnPackagingDimsChange,
   declaredValue,
   onDeclaredValueChange,
   codEnabled,
@@ -95,6 +105,9 @@ export function BookingItemDetailsSection({
 
   const declaredValueNum = Number(declaredValue);
   const declaredValueInvalid = !codEnabled && declaredValue.trim() !== '' && (!Number.isFinite(declaredValueNum) || declaredValueNum < 0);
+
+  const isOwnPackaging = pouchSize === 'own';
+  const ownPackagingFee = computeOwnPackagingFee(ownPackagingDims);
 
   const body = (
     <>
@@ -145,7 +158,7 @@ export function BookingItemDetailsSection({
       )}
 
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-1.5">Pouch / box size</label>
+        <label className="block text-sm font-medium text-gray-700 mb-1.5">Packaging size</label>
         <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1">
           {BASIC_POUCH_SIZES.map((size) => {
             const selected = pouchSize === size.key;
@@ -174,10 +187,102 @@ export function BookingItemDetailsSection({
             );
           })}
         </div>
+
+        <div className="my-3 flex items-center gap-2" role="separator" aria-label="or">
+          <div className="h-px flex-1 bg-gray-200" />
+          <span className="text-xs font-medium text-gray-400">or</span>
+          <div className="h-px flex-1 bg-gray-200" />
+        </div>
+
+        <button
+          type="button"
+          aria-pressed={isOwnPackaging}
+          onClick={() => onPouchSizeChange('own')}
+          className={cn(
+            'relative flex w-full items-center gap-3 rounded-lg border-2 p-3 text-left transition-colors',
+            isOwnPackaging ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:bg-gray-50',
+          )}
+        >
+          {isOwnPackaging && (
+            <IconCircleCheckFilled className="absolute right-2.5 top-2.5 w-4 h-4 text-blue-600" aria-hidden="true" />
+          )}
+          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-gray-50">
+            <IconPackage className={cn('h-6 w-6', isOwnPackaging ? 'text-blue-600' : 'text-gray-400')} aria-hidden="true" />
+          </div>
+          <div className="min-w-0 flex-1 pr-6">
+            <div className="flex items-center gap-1.5">
+              <span className={cn('text-sm font-semibold', isOwnPackaging ? 'text-blue-900' : 'text-gray-900')}>Own Packaging</span>
+              {SHOW_OWN_PACKAGING_NEW_BADGE && (
+                <Badge variant="info" className="px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wide">New</Badge>
+              )}
+            </div>
+            <p className="text-xs text-gray-500">Enter dimensions and weight</p>
+          </div>
+        </button>
+
+        {isOwnPackaging && (
+          <div className="mt-3 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
+            <div className="grid grid-cols-3 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Length (cm)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={ownPackagingDims.lengthCm}
+                  onChange={(e) => onOwnPackagingDimsChange({ ...ownPackagingDims, lengthCm: e.target.value })}
+                  placeholder="0"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Width (cm)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={ownPackagingDims.widthCm}
+                  onChange={(e) => onOwnPackagingDimsChange({ ...ownPackagingDims, widthCm: e.target.value })}
+                  placeholder="0"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Height (cm)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={ownPackagingDims.heightCm}
+                  onChange={(e) => onOwnPackagingDimsChange({ ...ownPackagingDims, heightCm: e.target.value })}
+                  placeholder="0"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-600 mb-1">Weight (kg)</label>
+              <Input
+                type="number"
+                min={0}
+                step="any"
+                value={ownPackagingDims.weightKg}
+                onChange={(e) => onOwnPackagingDimsChange({ ...ownPackagingDims, weightKg: e.target.value })}
+                placeholder="0"
+                className="max-w-[calc((100%-1rem)/3)]"
+              />
+            </div>
+            {ownPackagingFee !== null ? (
+              <p className="text-xs font-semibold text-gray-700">Shipping fee: {fmtPHP(ownPackagingFee)}</p>
+            ) : (
+              <p className="text-xs text-gray-500">Enter all dimensions and weight to calculate the shipping fee.</p>
+            )}
+          </div>
+        )}
+
         {/* Packaging-instructions note only applies when a rider is actually involved in pickup. */}
         {firstMile === 'pickup' && (
           <Alert variant="info" icon={<IconInfoCircle className="w-4 h-4" />} className="mt-2">
-            Your rider will bring the pouch and waybill.
+            {isOwnPackaging
+              ? "You're using your own packaging — have your item securely packed and ready before pickup."
+              : 'Your rider will bring the pouch and waybill.'}
           </Alert>
         )}
       </div>

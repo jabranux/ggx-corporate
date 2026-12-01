@@ -16,8 +16,8 @@
  * Transactions page.
  */
 import { loadState, saveState } from './storage';
-import { getBasicPouchSize, type BasicPouchSizeKey } from './basicPouchSizes';
-import type { BookingDraft, FirstMile, FeePayer, SenderPaymentMethod } from './basicBookingDraft';
+import { getPackagingLabel, type PackagingSelection } from './basicPouchSizes';
+import type { BookingDraft, FirstMile, FeePayer, SenderPaymentMethod, OwnPackagingDims } from './basicBookingDraft';
 import type { DeliveryServiceType } from '../services/transactionService';
 
 export interface BasicBookingHistoryEntry {
@@ -34,8 +34,10 @@ export interface BasicBookingHistoryEntry {
   pickupDate: string | null;
   deliveryEstimateLabel: string | undefined;
   pouchLabel: string;
-  /** The selected pouch's key, so the Confirmation screen can render its real illustration (`basicPouchSizes.ts`'s `iconUrl`) instead of a generic icon. */
-  pouchSize: BasicPouchSizeKey;
+  /** The selected packaging's key, so the Confirmation screen can render its real illustration (`basicPouchSizes.ts`'s `iconUrl`) instead of a generic icon — or, for 'own', the user's own entered dimensions below. */
+  pouchSize: PackagingSelection;
+  /** Only set when `pouchSize === 'own'`. */
+  ownPackagingDims?: OwnPackagingDims;
   feePayer: FeePayer;
   senderPaymentMethod: SenderPaymentMethod;
   /** Merchandise COD amount, separate from `total` (the shipping charge) — see `basicBookingTotals.ts`'s `codAmount`. 0 when COD is off. */
@@ -73,8 +75,9 @@ export function recordBookingConfirmation(
     serviceType: draft.serviceType,
     pickupDate: draft.pickupDate,
     deliveryEstimateLabel,
-    pouchLabel: getBasicPouchSize(draft.pouchSize).label,
+    pouchLabel: getPackagingLabel(draft.pouchSize),
     pouchSize: draft.pouchSize,
+    ownPackagingDims: draft.pouchSize === 'own' ? draft.ownPackagingDims : undefined,
     feePayer: draft.feePayer,
     senderPaymentMethod: draft.senderPaymentMethod,
     codAmount,

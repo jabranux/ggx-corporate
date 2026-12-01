@@ -11,7 +11,7 @@
  */
 import type { Address } from '../components/AddressBook';
 import type { DeliveryServiceType } from '../services/transactionService';
-import type { BasicPouchSizeKey } from './basicPouchSizes';
+import type { PackagingSelection } from './basicPouchSizes';
 
 export type FirstMile = 'pickup' | 'dropoff';
 export type FeePayer = 'sender' | 'receiver';
@@ -24,6 +24,16 @@ export interface MerchandiseCod {
   amount: string;
 }
 
+/** Strings while editing — parse with Number() before use. Only meaningful while `pouchSize === 'own'`. */
+export interface OwnPackagingDims {
+  lengthCm: string;
+  widthCm: string;
+  heightCm: string;
+  weightKg: string;
+}
+
+export const EMPTY_OWN_PACKAGING_DIMS: OwnPackagingDims = { lengthCm: '', widthCm: '', heightCm: '', weightKg: '' };
+
 export interface BookingDraft {
   pickupAddressId: string | null;
   pickupAddress: Address | null;
@@ -33,7 +43,9 @@ export interface BookingDraft {
   serviceType: DeliveryServiceType;
   /** ISO date string (yyyy-mm-dd), chosen from the eligible pickup-date chips. Required for 'standard', unused for 'on_demand' (immediate). */
   pickupDate: string | null;
-  pouchSize: BasicPouchSizeKey;
+  pouchSize: PackagingSelection;
+  /** Only meaningful while `pouchSize === 'own'` — ignored (and left stale) otherwise. */
+  ownPackagingDims: OwnPackagingDims;
   itemDescription: string;
   /** String while editing — parse with Number() before use. Drives item protection only, and only while merchandiseCod is disabled (see `basicItemProtection.ts`'s `getProtectionCoveredValue`). */
   declaredValue: string;
@@ -57,6 +69,7 @@ export const INITIAL_BOOKING_DRAFT: BookingDraft = {
   serviceType: 'standard',
   pickupDate: null,
   pouchSize: 'small',
+  ownPackagingDims: EMPTY_OWN_PACKAGING_DIMS,
   itemDescription: '',
   declaredValue: '',
   itemProtectionTier: 'free',

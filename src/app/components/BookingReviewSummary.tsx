@@ -15,11 +15,11 @@
  * Step 2's pouch illustration (`basicPouchSizes.ts`'s `iconUrl`) so the
  * parcel size reads the same way it did when the user picked it.
  */
-import { IconTruckDelivery, IconBuildingStore } from '@tabler/icons-react';
+import { IconTruckDelivery, IconBuildingStore, IconPackage } from '@tabler/icons-react';
 import { Badge } from './ui/Badge';
 import { BookingScheduleSummary } from './BookingScheduleSummary';
 import { AddressRouteRail } from './BookingAddressSection';
-import { getBasicPouchSize } from '../lib/basicPouchSizes';
+import { getBasicPouchSize, getPackagingLabel } from '../lib/basicPouchSizes';
 import { computeBookingTotals } from '../lib/basicBookingTotals';
 import { labelColors, getDisplayLabel } from './AddressDisplayCard';
 import type { Address } from './AddressBook';
@@ -76,7 +76,8 @@ export interface BookingReviewSummaryProps {
 }
 
 export function BookingReviewSummary({ draft, onEditAddresses, onEditItem, deliveryEstimateLabel }: BookingReviewSummaryProps) {
-  const pouch = getBasicPouchSize(draft.pouchSize);
+  const pouch = draft.pouchSize === 'own' ? null : getBasicPouchSize(draft.pouchSize);
+  const packagingLabel = getPackagingLabel(draft.pouchSize);
   const totals = computeBookingTotals(draft);
   const { coveredValue, itemProtection: protectionFee } = totals;
 
@@ -109,11 +110,17 @@ export function BookingReviewSummary({ draft, onEditAddresses, onEditItem, deliv
         <SectionHeader label="Item details" onEdit={onEditItem} />
         <div className="flex gap-3">
           <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-md bg-gray-50">
-            <img src={pouch.iconUrl} alt={pouch.label} className="h-10 w-10 object-contain" />
+            {pouch ? (
+              <img src={pouch.iconUrl} alt={pouch.label} className="h-10 w-10 object-contain" />
+            ) : (
+              <IconPackage className="h-6 w-6 text-gray-400" aria-hidden="true" />
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <p className="text-sm font-medium text-gray-900">{draft.itemDescription}</p>
-            <p className="text-xs text-gray-500">{pouch.label} · up to {pouch.maxWeight}</p>
+            <p className="text-xs text-gray-500">
+              {pouch ? `${pouch.label} · up to ${pouch.maxWeight}` : packagingLabel}
+            </p>
             <div className="mt-1 space-y-0.5 text-xs text-gray-500">
               {draft.merchandiseCod.enabled && (
                 <p>COD: {fmtPHP(totals.codAmount)}</p>

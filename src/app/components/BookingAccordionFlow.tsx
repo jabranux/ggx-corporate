@@ -73,9 +73,10 @@ import {
 } from '../lib/basicPickupScheduling';
 import { classifyRegion } from '../lib/checkoutEstimates';
 import { computeBookingTotals } from '../lib/basicBookingTotals';
-import { getBasicPouchSize, type BasicPouchSizeKey } from '../lib/basicPouchSizes';
+import { getPackagingLabel, type PackagingSelection } from '../lib/basicPouchSizes';
 import { getBasicItemCategoryLabel, type BasicItemCategory } from '../lib/basicItemCategories';
-import { EMPTY_MERCHANDISE_COD, type BookingDraft, type FirstMile, type ItemProtectionTier, type FeePayer, type SenderPaymentMethod, type MerchandiseCod } from '../lib/basicBookingDraft';
+import { isOwnPackagingDimsValid } from '../lib/bookingFees';
+import { EMPTY_MERCHANDISE_COD, EMPTY_OWN_PACKAGING_DIMS, type BookingDraft, type FirstMile, type ItemProtectionTier, type FeePayer, type SenderPaymentMethod, type MerchandiseCod, type OwnPackagingDims } from '../lib/basicBookingDraft';
 import type { Address } from './AddressBook';
 import type { DeliveryServiceType } from '../services/transactionService';
 
@@ -84,7 +85,9 @@ interface ItemFields {
   itemDescription: string;
   /** Accordion-only "What are you sending?" selection — the Wizard has no equivalent field. */
   category: BasicItemCategory | null;
-  pouchSize: BasicPouchSizeKey;
+  pouchSize: PackagingSelection;
+  /** Only meaningful while `pouchSize === 'own'`. */
+  ownPackagingDims: OwnPackagingDims;
   declaredValue: string;
   itemProtectionTier: ItemProtectionTier;
   merchandiseCod: MerchandiseCod;
@@ -94,6 +97,7 @@ const EMPTY_ITEM_FIELDS: ItemFields = {
   itemDescription: '',
   category: null,
   pouchSize: 'small',
+  ownPackagingDims: EMPTY_OWN_PACKAGING_DIMS,
   declaredValue: '',
   itemProtectionTier: 'free',
   merchandiseCod: EMPTY_MERCHANDISE_COD,
@@ -143,7 +147,8 @@ function itemFieldsValid(f: ItemFields): boolean {
   const codAmountNum = Number(f.merchandiseCod.amount);
   const codValid = !f.merchandiseCod.enabled
     || (f.merchandiseCod.amount.trim() !== '' && Number.isFinite(codAmountNum) && codAmountNum >= 0);
-  return categoryValid && declaredValueValid && codValid;
+  const ownPackagingValid = f.pouchSize !== 'own' || isOwnPackagingDimsValid(f.ownPackagingDims);
+  return categoryValid && declaredValueValid && codValid && ownPackagingValid;
 }
 
 function AddressLine({ address, placeholder }: { address: Address | null; placeholder: string }) {
@@ -457,6 +462,7 @@ export function BookingAccordionFlow({ accountId, uxVariant, onUxVariantChange, 
       serviceType,
       pickupDate,
       pouchSize: f.pouchSize,
+      ownPackagingDims: f.ownPackagingDims,
       itemDescription: f.itemDescription,
       declaredValue: f.declaredValue,
       itemProtectionTier: f.itemProtectionTier,
@@ -498,6 +504,7 @@ export function BookingAccordionFlow({ accountId, uxVariant, onUxVariantChange, 
     serviceType,
     pickupDate,
     pouchSize: 'small',
+    ownPackagingDims: EMPTY_OWN_PACKAGING_DIMS,
     itemDescription: '',
     declaredValue: '',
     itemProtectionTier: 'free',
@@ -543,15 +550,15 @@ export function BookingAccordionFlow({ accountId, uxVariant, onUxVariantChange, 
   }, [pickupAddress, recipients, multi, firstMile, pickupDate]);
 
   const itemDetailsSummary = useMemo(() => {
-    const pouch = getBasicPouchSize(sharedItemDetails.pouchSize);
+    const pouchLabel = getPackagingLabel(sharedItemDetails.pouchSize);
     if (!multi) {
       const codText = sharedItemDetails.merchandiseCod.enabled
         ? `COD ${fmtPHP(Number(sharedItemDetails.merchandiseCod.amount) || 0)}`
         : 'No COD';
-      return `${pouch.label} · ${codText}`;
+      return `${pouchLabel} · ${codText}`;
     }
     const customized = recipients.filter((r) => r.itemOverride).length;
-    return customized > 0 ? `${pouch.label} shared · ${customized} customized` : `${pouch.label} shared`;
+    return customized > 0 ? `${pouchLabel} shared · ${customized} customized` : `${pouchLabel} shared`;
   }, [multi, sharedItemDetails, recipients]);
 
   const addressSection = (
@@ -713,6 +720,8 @@ export function BookingAccordionFlow({ accountId, uxVariant, onUxVariantChange, 
                 onCategoryChange={(c) => updateSharedItem(categoryChangePatch(c))}
                 pouchSize={sharedItemDetails.pouchSize}
                 onPouchSizeChange={(v) => updateSharedItem({ pouchSize: v })}
+                ownPackagingDims={sharedItemDetails.ownPackagingDims}
+                onOwnPackagingDimsChange={(v) => updateSharedItem({ ownPackagingDims: v })}
                 declaredValue={sharedItemDetails.declaredValue}
                 onDeclaredValueChange={(v) => updateSharedItem({ declaredValue: v })}
                 codEnabled={sharedItemDetails.merchandiseCod.enabled}
@@ -733,6 +742,8 @@ export function BookingAccordionFlow({ accountId, uxVariant, onUxVariantChange, 
                   onCategoryChange={(c) => updateSharedItem(categoryChangePatch(c))}
                   pouchSize={sharedItemDetails.pouchSize}
                   onPouchSizeChange={(v) => updateSharedItem({ pouchSize: v })}
+                  ownPackagingDims={sharedItemDetails.ownPackagingDims}
+                  onOwnPackagingDimsChange={(v) => updateSharedItem({ ownPackagingDims: v })}
                   declaredValue={sharedItemDetails.declaredValue}
                   onDeclaredValueChange={(v) => updateSharedItem({ declaredValue: v })}
                   codEnabled={sharedItemDetails.merchandiseCod.enabled}
@@ -746,7 +757,7 @@ export function BookingAccordionFlow({ accountId, uxVariant, onUxVariantChange, 
                 <div className="space-y-2">
                   {recipients.map((r, i) => {
                     const effective = effectiveItemFor(r);
-                    const pouch = getBasicPouchSize(effective.pouchSize);
+                    const pouchLabel = getPackagingLabel(effective.pouchSize);
                     const isCustomizing = customizingId === r.id;
                     return (
                       <Card key={r.id}>
@@ -755,7 +766,7 @@ export function BookingAccordionFlow({ accountId, uxVariant, onUxVariantChange, 
                             <div className="min-w-0 flex-1">
                               <p className="text-sm font-medium text-gray-900 truncate">{r.address?.name ?? `Recipient ${i + 1}`}</p>
                               <p className="text-xs text-gray-500 truncate">
-                                {pouch.label}
+                                {pouchLabel}
                                 {r.itemOverride && <span className="ml-1 font-medium text-blue-600">· customized</span>}
                               </p>
                             </div>
@@ -779,6 +790,8 @@ export function BookingAccordionFlow({ accountId, uxVariant, onUxVariantChange, 
                                 onCategoryChange={(c) => updateRecipientOverride(r.id, categoryChangePatch(c))}
                                 pouchSize={effective.pouchSize}
                                 onPouchSizeChange={(v) => updateRecipientOverride(r.id, { pouchSize: v })}
+                                ownPackagingDims={effective.ownPackagingDims}
+                                onOwnPackagingDimsChange={(v) => updateRecipientOverride(r.id, { ownPackagingDims: v })}
                                 declaredValue={effective.declaredValue}
                                 onDeclaredValueChange={(v) => updateRecipientOverride(r.id, { declaredValue: v })}
                                 codEnabled={effective.merchandiseCod.enabled}
@@ -827,13 +840,13 @@ export function BookingAccordionFlow({ accountId, uxVariant, onUxVariantChange, 
 
             {perRecipient.map(({ recipient, totals }, i) => {
               const effective = effectiveItemFor(recipient);
-              const pouch = getBasicPouchSize(effective.pouchSize);
+              const pouchLabel = getPackagingLabel(effective.pouchSize);
               return (
                 <div key={recipient.id} className="py-3 flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     {multi && <p className="text-[11px] text-gray-400">Shipment {i + 1} of {recipients.length}</p>}
                     <p className="truncate text-sm text-gray-700">
-                      {pouch.label}{effective.merchandiseCod.enabled ? ` · COD ${fmtPHP(Number(effective.merchandiseCod.amount) || 0)}` : ''}
+                      {pouchLabel}{effective.merchandiseCod.enabled ? ` · COD ${fmtPHP(Number(effective.merchandiseCod.amount) || 0)}` : ''}
                     </p>
                   </div>
                   <span className="flex-shrink-0 text-sm font-semibold text-gray-900">{fmtPHP(totals.total)}</span>

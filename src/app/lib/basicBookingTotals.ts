@@ -30,6 +30,7 @@ export function computeBookingTotals(draft: BookingDraft): BookingTotals {
     serviceType: draft.serviceType,
     coveredValue,
     protectionTier: draft.itemProtectionTier,
+    ownPackagingDims: draft.ownPackagingDims,
   });
   const shipping = fee.baseFee + fee.serviceSurcharge;
   const total = Math.max(shipping + fee.itemProtection - draft.voucherDiscount, 0);

@@ -121,9 +121,11 @@ export function BookDeliverySuccess() {
 
   const paymentState = derivePaymentState(entry.feePayer, entry.senderPaymentMethod);
   // Legacy history records (saved before `pouchSize` existed) have no key to
-  // resolve a real illustration for — `getBasicPouchSize` would otherwise
-  // silently fall back to Small Pouch, showing the wrong parcel size.
-  const pouch = entry.pouchSize ? getBasicPouchSize(entry.pouchSize) : null;
+  // resolve a real illustration for, and Own Packaging has no illustration
+  // at all — `getBasicPouchSize` would otherwise silently fall back to Small
+  // Pouch, showing the wrong parcel size. Both fall back to the generic
+  // `IconPackage` below instead.
+  const pouch = entry.pouchSize && entry.pouchSize !== 'own' ? getBasicPouchSize(entry.pouchSize) : null;
   const DeliveryMethodIcon = entry.firstMile === 'pickup' ? IconTruckDelivery : IconBuildingStore;
   const deliveryMethodLabel = entry.firstMile === 'pickup' ? 'Rider Pickup' : 'Drop-off';
 
