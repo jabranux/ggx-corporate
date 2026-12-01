@@ -178,15 +178,22 @@ export function BookingItemDetailsSection({
             {isOwnPackaging && (
               <IconCircleCheckFilled className="absolute right-1.5 top-1.5 w-4 h-4 text-blue-600" aria-hidden="true" />
             )}
-            <div className="mb-1.5 flex h-10 w-10 items-center justify-center rounded-md bg-gray-50">
-              <IconPackage className={cn('h-6 w-6', isOwnPackaging ? 'text-blue-600' : 'text-gray-400')} aria-hidden="true" />
-            </div>
-            <div className="flex flex-wrap items-center gap-1">
-              <p className={cn('text-sm font-semibold', isOwnPackaging ? 'text-blue-900' : 'text-gray-900')}>Own Packaging</p>
+            {/* Icon + badge share one row so the badge sits beside the icon,
+                vertically centered with it, and never grows past the icon
+                chip's own 40px height — this row's height (and so the
+                title's vertical position below it) stays identical to the
+                predefined cards' icon-only row. The top-right corner stays
+                reserved for the selected-state checkmark above, and the
+                badge's position never depends on `isOwnPackaging`. */}
+            <div className="mb-1.5 flex items-center gap-1">
+              <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-gray-50">
+                <IconPackage className={cn('h-6 w-6', isOwnPackaging ? 'text-blue-600' : 'text-gray-400')} aria-hidden="true" />
+              </div>
               {SHOW_OWN_PACKAGING_NEW_BADGE && (
-                <Badge variant="info" className="px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wide">New</Badge>
+                <Badge variant="success" className="px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wide">New</Badge>
               )}
             </div>
+            <p className={cn('text-sm font-semibold', isOwnPackaging ? 'text-blue-900' : 'text-gray-900')}>Own Packaging</p>
             <p className="mt-0.5 text-xs text-gray-500">Enter dimensions and weight</p>
           </button>
 
