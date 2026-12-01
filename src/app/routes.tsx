@@ -42,6 +42,8 @@ const DataAnalytics = lazy(() => import('./pages/DataAnalytics').then((m) => ({ 
 // Routed Design System reference. Code-split into a single DS bundle via lazy().
 // All DS pages live inside DSAppShell which handles its own nested routing.
 const DSAppShell = lazy(() => import('../design-system/DSAppShell').then((m) => ({ default: m.DSAppShell })));
+// Temporary internal changelog reference — direct-URL only, not linked from any nav.
+const Changelog = lazy(() => import('./pages/Changelog').then((m) => ({ default: m.Changelog })));
 import { Earnings } from './pages/Earnings';
 import { EarningsSettlementDetail } from './pages/EarningsSettlementDetail';
 import { BillingStatement } from './pages/BillingStatement';
@@ -159,6 +161,16 @@ export const router = createBrowserRouter([
     element: (
       <Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading design system…</div>}>
         <DSAppShell />
+      </Suspense>
+    ),
+  },
+  {
+    // Temporary internal changelog reference page. Accessible directly via
+    // /changelog only — intentionally not added to any navigation menu.
+    path: '/changelog',
+    element: (
+      <Suspense fallback={<div className="p-6 text-sm text-gray-500">Loading changelog…</div>}>
+        <Changelog />
       </Suspense>
     ),
   },
