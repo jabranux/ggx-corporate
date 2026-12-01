@@ -1,32 +1,56 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { IconSparkles } from '@tabler/icons-react';
+import {
+  IconSparkles,
+  IconSettings2,
+  IconTarget,
+  IconApps,
+  IconUsers,
+  IconUserCog,
+  IconWallet,
+  IconBolt,
+  IconPackage,
+  IconLayoutDashboard,
+  IconDeviceMobile,
+  IconCheck,
+  IconX,
+  IconPencil,
+  IconInfoCircle,
+} from '@tabler/icons-react';
 import { Badge } from '../components/ui/Badge';
 import { Card, CardContent } from '../components/ui/Card';
 import { Tabs, TabsList, TabsTrigger } from '../components/ui/Tabs';
+import { cn } from '../lib/utils';
 
 /**
  * Temporary internal reference page (`/changelog`). Not linked from any nav
  * menu — direct-URL access only, per the request that created it.
  */
 
+// All tabler icon components share this prop shape — anchor the type to one
+// of them instead of hand-rolling a narrower, incompatible subset.
+type IconType = typeof IconApps;
 type AccountTag = 'all' | 'basic' | 'business';
 
-interface ChangelogSubsection {
-  heading?: string;
-  paragraphs?: string[];
-  bullets?: string[];
+interface Bullet {
+  label?: string;
+  text: string;
 }
 
 interface ChangelogEntry {
   title: string;
+  tagline: string;
+  icon: IconType;
+  iconColorClass: string;
+  category: { label: string; icon: IconType };
   accounts: AccountTag[];
-  /** Opening "what changed / how it works" prose, rendered before any bullets. */
-  paragraphs?: string[];
-  bullets?: string[];
-  /** For a feature that shipped in related parts worth naming separately. */
-  subsections?: ChangelogSubsection[];
-  /** The UX rationale — rendered with a little visual separation at the end. */
-  why?: string;
+  /** Gets the wider, visually richer treatment (3-col text + a visual panel). */
+  major?: boolean;
+  whatChanged: Bullet[];
+  howItWorks: Bullet[];
+  why: string;
+  visual?: ReactNode;
+  /** Called out explicitly when behavior differs by account type or device. */
+  accountNote?: string;
 }
 
 interface ChangelogGroup {
@@ -46,34 +70,238 @@ const ACCOUNT_BADGE_VARIANT: Record<AccountTag, 'info' | 'secondary' | 'outline'
   business: 'outline',
 };
 
-// Most recent period first. Each entry summarizes a meaningful, already-
-// shipped change for a non-technical stakeholder — grouped by feature, not a
-// line-by-line commit log.
+// ---------------------------------------------------------------------------
+// Small visual previews. These illustrate the real, implemented behavior
+// (same status colors/icons/role rules as the actual components) — not a
+// literal embed of the live feature, which needs real app state to render.
+// ---------------------------------------------------------------------------
+
+function PermissionMark({ ok }: { ok: boolean }) {
+  return ok ? (
+    <IconCheck className="mx-auto h-4 w-4 text-green-600" aria-hidden />
+  ) : (
+    <IconX className="mx-auto h-4 w-4 text-gray-300" aria-hidden />
+  );
+}
+
+function PermissionComparisonVisual() {
+  const rows: { label: string; owner: boolean; manager: boolean }[] = [
+    { label: 'Book shipments', owner: true, manager: true },
+    { label: 'Manage transactions', owner: true, manager: true },
+    { label: 'Update own profile', owner: true, manager: true },
+    { label: 'View earnings & payouts', owner: true, manager: false },
+    { label: 'Manage account settings', owner: true, manager: false },
+    { label: 'Invite teammates', owner: true, manager: false },
+  ];
+  return (
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Role permissions</p>
+      <div className="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-2">
+        <span />
+        <span className="text-center text-[11px] font-semibold text-gray-600">Owner</span>
+        <span className="text-center text-[11px] font-semibold text-gray-600">Manager</span>
+        {rows.flatMap((r, i) => [
+          <span key={`l-${i}`} className="text-xs text-gray-700">
+            {r.label}
+          </span>,
+          <PermissionMark key={`o-${i}`} ok={r.owner} />,
+          <PermissionMark key={`m-${i}`} ok={r.manager} />,
+        ])}
+      </div>
+    </div>
+  );
+}
+
+const SDD_MODES = [
+  { key: 'lead', label: 'Lead', description: 'A short sign-up form to express interest and get started — mirrors GGX’s real published form.' },
+  { key: 'single', label: 'Single', description: 'Book one same-day delivery right now; pickup times respect today’s cutoff.' },
+  { key: 'bulk', label: 'Bulk', description: 'Jumps straight to Bulk Upload with Same-Day already selected.' },
+] as const;
+
+function SddModeSwitcherVisual() {
+  const [mode, setMode] = useState<(typeof SDD_MODES)[number]['key']>('lead');
+  const active = SDD_MODES.find((m) => m.key === mode)!;
+  return (
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Try the switcher</p>
+      <div className="flex rounded-lg bg-white p-1 ring-1 ring-gray-200">
+        {SDD_MODES.map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            onClick={() => setMode(m.key)}
+            className={cn(
+              'flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition-colors',
+              mode === m.key ? 'bg-amber-500 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'
+            )}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-gray-600">{active.description}</p>
+    </div>
+  );
+}
+
+type AccordionTone = 'completed' | 'current' | 'pending';
+
+function AccordionStatusRow({ tone, label }: { tone: AccordionTone; label: string }) {
+  return (
+    <div
+      className={cn(
+        'flex items-center gap-2 rounded-lg border px-3 py-2',
+        tone === 'completed' && 'border-green-200 bg-green-50',
+        tone === 'current' && 'border-blue-200 bg-blue-50',
+        tone === 'pending' && 'border-gray-200 bg-white'
+      )}
+    >
+      {tone === 'completed' && (
+        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-green-500 text-white">
+          <IconCheck className="h-3.5 w-3.5" strokeWidth={3} />
+        </span>
+      )}
+      {tone === 'current' && (
+        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full bg-blue-600 text-[11px] font-semibold text-white">
+          2
+        </span>
+      )}
+      {tone === 'pending' && (
+        <span className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full border border-gray-300 text-[11px] font-semibold text-gray-400">
+          3
+        </span>
+      )}
+      <span className="flex-1 truncate text-xs font-medium text-gray-800">{label}</span>
+      {tone === 'completed' && <IconPencil className="h-3.5 w-3.5 flex-shrink-0 text-gray-500" aria-hidden />}
+    </div>
+  );
+}
+
+function AccordionStatusVisual() {
+  return (
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Mobile booking flow</p>
+      <div className="space-y-2">
+        <AccordionStatusRow tone="completed" label="Pickup & Delivery Details" />
+        <AccordionStatusRow tone="current" label="Item Details" />
+        <AccordionStatusRow tone="pending" label="Review & Payment" />
+      </div>
+    </div>
+  );
+}
+
+function ShortcutReorderVisual() {
+  const generic = ['Book a Delivery', 'Bulk Upload', 'Address Book', 'Support'];
+  const personalized = ['Storefront', 'Book a Delivery', 'Same Day Delivery', 'Bulk Upload'];
+  return (
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Shortcuts reorder to fit you</p>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="mb-1.5 text-[10px] font-medium text-gray-400">Before personalizing</p>
+          <ul className="space-y-1">
+            {generic.map((g) => (
+              <li key={g} className="truncate rounded-md bg-white px-2 py-1 text-[11px] text-gray-500 ring-1 ring-gray-200">
+                {g}
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div>
+          <p className="mb-1.5 text-[10px] font-medium text-amber-600">After a quick quiz</p>
+          <ul className="space-y-1">
+            {personalized.map((g) => (
+              <li key={g} className="truncate rounded-md bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 ring-1 ring-amber-200">
+                {g}
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function AccountTypeVisual() {
+  return (
+    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+      <p className="mb-3 text-[11px] font-semibold uppercase tracking-wide text-gray-500">Two tailored shells</p>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="rounded-lg bg-white p-2.5 ring-1 ring-gray-200">
+          <p className="mb-2 text-[11px] font-semibold text-rose-600">Basic</p>
+          <ul className="space-y-1.5 text-[11px] text-gray-600">
+            <li className="flex items-center gap-1.5">
+              <IconDeviceMobile className="h-3 w-3 flex-shrink-0" aria-hidden />
+              Home
+            </li>
+            <li className="flex items-center gap-1.5">
+              <IconPackage className="h-3 w-3 flex-shrink-0" aria-hidden />
+              Deliver
+            </li>
+            <li className="flex items-center gap-1.5">
+              <IconWallet className="h-3 w-3 flex-shrink-0" aria-hidden />
+              Orders
+            </li>
+            <li className="flex items-center gap-1.5">
+              <IconUserCog className="h-3 w-3 flex-shrink-0" aria-hidden />
+              Account
+            </li>
+          </ul>
+        </div>
+        <div className="rounded-lg bg-white p-2.5 ring-1 ring-gray-200">
+          <p className="mb-2 text-[11px] font-semibold text-gray-700">Business+</p>
+          <ul className="space-y-1.5 text-[11px] text-gray-600">
+            <li className="flex items-center gap-1.5">
+              <IconLayoutDashboard className="h-3 w-3 flex-shrink-0" aria-hidden />
+              Dashboard
+            </li>
+            <li className="flex items-center gap-1.5">
+              <IconWallet className="h-3 w-3 flex-shrink-0" aria-hidden />
+              Transactions
+            </li>
+            <li className="flex items-center gap-1.5">
+              <IconUsers className="h-3 w-3 flex-shrink-0" aria-hidden />
+              Subaccounts
+            </li>
+            <li className="flex items-center gap-1.5">
+              <IconSettings2 className="h-3 w-3 flex-shrink-0" aria-hidden />
+              Analytics
+            </li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Content. Most recent period first. Each entry summarizes a meaningful,
+// already-shipped change for a non-technical stakeholder.
+// ---------------------------------------------------------------------------
+
 const CHANGELOG: ChangelogGroup[] = [
   {
     period: 'December 1, 2026',
     entries: [
       {
         title: '"More Features" replaces "Account Add-ons"',
+        tagline: 'A renamed, reorganized home for every add-on — now including Same Day Delivery and Integrations.',
+        icon: IconApps,
+        iconColorClass: 'bg-sky-100 text-sky-600',
+        category: { label: 'Add-ons', icon: IconApps },
         accounts: ['all'],
-        paragraphs: [
-          'The page where sellers discover and activate optional add-ons has a new name, a reordered layout, and two new sections: Same Day Delivery and Integrations.',
+        whatChanged: [
+          { text: 'Renamed the Account Add-ons page to "More Features," with a clearer layout.' },
+          { text: 'Added two new sections: Same Day Delivery and Integrations.' },
+          { text: 'Removed the standalone "Integrations" sidebar group — both destinations now live inside More Features.' },
         ],
-        bullets: [
-          'Sections now run in this order: Account & Scale, Delivery Services, Commerce, Integrations, Advanced (Basic sees only the sections that apply to it).',
-          'Same Day Delivery now has a card in Delivery Services, next to On-Demand Delivery, instead of living only in its own separate corner of the app.',
-          'A new Integrations section surfaces API Integration and Shopify as their own cards, each showing a live status ("Connected," "Needs attention," "Not connected," etc.) with a button straight into that tool — these two cards always show here regardless of the page’s Active/Available/Locked filter, since that filter is built around the add-on activation model, not connection status.',
-          'The sidebar’s separate top-level "Integrations" group was removed for Business+ now that both destinations live inside More Features — one less place to look for them.',
+        howItWorks: [
+          { text: 'Sections run in this order: Account & Scale, Delivery Services, Commerce, Integrations, Advanced (Basic only sees the sections that apply to it).' },
+          { text: 'Same Day Delivery now sits in Delivery Services, right next to On-Demand Delivery.' },
+          { text: 'API Integration and Shopify show a live connection status with a button straight into that tool, and always appear here regardless of the page’s Active/Available/Locked filter.' },
         ],
-        subsections: [
-          {
-            heading: 'Same Day Delivery availability differs by account type',
-            paragraphs: [
-              'For Basic accounts, the card reflects your real enrollment status and takes you straight to the actual Same Day Delivery sign-up/booking experience. For Business+, Same Day Delivery shows as "Coming soon" — no enrollment flow exists for Business+ yet.',
-            ],
-          },
-        ],
-        why: 'Bringing every discoverable add-on — including the ones that used to live in their own sidebar section — into one page makes it easier to see everything available to your account in a single pass, instead of hunting across several menus.',
+        why: 'Bringing every discoverable add-on into one page — including the ones that used to live in their own sidebar section — makes it easier to see everything available to your account in a single pass, instead of hunting across several menus.',
+        accountNote: 'Same Day Delivery shows your real enrollment status for Basic accounts, but reads "Coming soon" for Business+, since no enrollment flow exists there yet.',
       },
     ],
   },
@@ -81,67 +309,45 @@ const CHANGELOG: ChangelogGroup[] = [
     period: 'November 30, 2026',
     entries: [
       {
-        title: 'Multi-user accounts: Account Access, booking attribution, and personal notifications',
+        title: 'Account Access for team collaboration',
+        tagline: 'Owners can invite teammates to help run the account, with scoped Manager permissions.',
+        icon: IconUsers,
+        iconColorClass: 'bg-indigo-100 text-indigo-600',
+        category: { label: 'Account & Access', icon: IconUsers },
         accounts: ['all'],
-        paragraphs: [
-          'A connected set of changes makes GGX accounts genuinely usable by a team, not just a single login — who can access an account, who did what, and who has seen which notification are now all tracked per person.',
+        major: true,
+        whatChanged: [
+          { label: 'Account Access', text: 'Owners can now invite teammates by email and grant Manager-level access to specific accounts — separate from Subaccounts.' },
+          { label: 'Booking attribution', text: 'Transactions now show who booked each shipment, plus a new Activity Log for claims and cancellations.' },
+          { label: 'Notifications', text: 'Each teammate’s read/unread status is now their own, with an independent account filter.' },
         ],
-        subsections: [
-          {
-            heading: 'Account Access: invite teammates with scoped permissions',
-            paragraphs: [
-              'Owners can now invite teammates by email and grant them Manager-level access — a separate, more flexible system from Subaccounts, which is about account structure rather than who can log in.',
-            ],
-            bullets: [
-              'Invites go out by email; if Subaccounts is enabled, the Owner also picks exactly which account(s) that teammate’s access applies to.',
-              'The invited teammate opens a secure link to set up their login (or sign in, if they already have one) rather than waiting on an email delivery.',
-              'Pending or expired invites can be resent, canceled, or have their link copied again at any time.',
-              'A Manager assigned to more than one account now gets the same account switcher an Owner uses, scoped only to the accounts they were actually assigned — previously, a Manager’s account was fixed to whatever it was at login.',
-              'Owner-only actions are now enforced consistently everywhere, including on Basic accounts for the first time: Earnings, Payout Settings, Rewards, Vouchers, Referrals, and Sulit Bundles are now Owner-only, since Basic had no multi-user concept — and so no need for this gating — until now.',
-            ],
-          },
-          {
-            heading: 'Know who booked what',
-            paragraphs: [
-              'Once more than one person can act on an account, it matters who did what.',
-            ],
-            bullets: [
-              'The Transactions list now shows a "Booked by" column and filter (desktop), and gained its first mobile card view in the process.',
-              'Transaction Details has a new Activity Log card — separate from the existing Tracking Timeline — recording actions like a claim being filed or a booking being canceled, each attributed to the teammate who did it.',
-            ],
-          },
-          {
-            heading: 'Notifications are now personal, per teammate',
-            paragraphs: [
-              'Previously, one shared "read" status meant any teammate opening a notification marked it read for everyone on the account. Each person’s read/unread state is now their own, so your teammate catching up on notifications no longer clears yours.',
-            ],
-            bullets: [
-              'A new account filter on the Notifications page works independently of the global account switcher — an Owner who has drilled into one specific account can still see every account’s notifications from this page.',
-              'Notification preferences (which types you want to receive) are now saved per person, instead of resetting.',
-            ],
-          },
+        howItWorks: [
+          { text: 'Invite by email; if Subaccounts is enabled, the Owner also picks exactly which account(s) a teammate can access.' },
+          { text: 'Invited teammates set up their login through a secure link rather than waiting on an email delivery; pending or expired invites can be resent, canceled, or copied again.' },
+          { text: 'A Manager assigned to several accounts gets the same account switcher an Owner uses, scoped only to what they were actually assigned.' },
+          { text: 'Owner-only gating now applies everywhere — including, for the first time, on Basic accounts (Earnings, Payout Settings, Rewards, Vouchers, Referrals, Sulit Bundles).' },
         ],
-        why: 'Together, these changes turn account access from "one login, one set of eyes" into something a real team can share safely — each person sees their own notifications, gets only the access they were given, and leaves a visible trail of who did what.',
+        why: 'Together, these changes turn a GGX account from one login into something a real team can safely share — each person sees their own notifications, only the access they were given, and leaves a visible trail of who did what.',
+        visual: <PermissionComparisonVisual />,
       },
       {
         title: 'New Account Settings page and a consistent account menu',
+        tagline: 'Personal profile, security, and preferences now have their own home, with one menu shape everywhere.',
+        icon: IconUserCog,
+        iconColorClass: 'bg-violet-100 text-violet-600',
+        category: { label: 'Navigation', icon: IconUserCog },
         accounts: ['all'],
-        paragraphs: [
-          'Personal account settings — profile, security, and preferences — moved out of the general Settings page into their own dedicated Account Settings page, and the account menu now looks and behaves the same way everywhere.',
+        whatChanged: [
+          { text: 'Profile, security, and preferences moved out of the general Settings page into a new Account Settings page.' },
+          { text: 'The account menu (click your avatar) now has the same structure everywhere.' },
         ],
-        bullets: [
-          'Account Settings is organized into three tabs: My Profile, Security, and Preferences. The general Settings page now holds only business/operational settings (like enabling Subaccounts), with a pointer card for anyone still looking for the old profile/security cards there.',
-          'The desktop account menu (click your avatar, top right) now has the same structure for every account: profile header, then Account (My Profile / Security / Preferences), then Help & Information (Help Center, Terms & Conditions, Privacy Policy), then Log Out — Basic previously only had a single generic "Settings" button here.',
+        howItWorks: [
+          { text: 'Account Settings is organized into three tabs — My Profile, Security, and Preferences.' },
+          { text: 'The general Settings page now holds only business/operational settings, with a pointer card for anyone still looking for the old cards there.' },
+          { text: 'The desktop menu now reads: profile header → Account (Profile/Security/Preferences) → Help & Information (Help Center, Terms, Privacy) → Log Out.' },
         ],
-        subsections: [
-          {
-            heading: 'Basic’s mobile Account menu was also reorganized',
-            paragraphs: [
-              'On Basic accounts only, the mobile Account drawer dropped most of its section headers in favor of a single "Account Settings" row (which slides to a secondary view for Profile/Security/Preferences) plus two simpler groups: one for Address Book/Payout Settings/More Features, and a help block for Support/Help Center/Terms/Privacy. Only "Rewards & Savings" keeps its own heading.',
-            ],
-          },
-        ],
-        why: 'Separating "my personal account" from "this business’s settings," and giving every account type the same predictable menu, means you no longer have to remember which page a given setting lives on.',
+        why: 'Separating "my personal account" from "this business’s settings," and giving every account type the same predictable menu, means you no longer have to remember which page a setting lives on.',
+        accountNote: 'Basic’s mobile Account drawer was also reorganized: most section headers were dropped in favor of one "Account Settings" row plus two simpler groups — only "Rewards & Savings" keeps its own heading.',
       },
     ],
   },
@@ -150,16 +356,20 @@ const CHANGELOG: ChangelogGroup[] = [
     entries: [
       {
         title: 'Transactions, Earnings & Payout Settings arrive for Basic accounts',
+        tagline: 'Basic sellers can finally see their own money move — bookings, earnings, and payouts, in one place.',
+        icon: IconWallet,
+        iconColorClass: 'bg-emerald-100 text-emerald-600',
+        category: { label: 'Payments', icon: IconWallet },
         accounts: ['basic'],
-        paragraphs: [
-          'Basic sellers can now see their own transaction history, earnings, and manage their payout bank accounts directly in the app — these pages previously showed an empty list or a "coming soon" placeholder.',
+        whatChanged: [
+          { text: 'Basic sellers can now view transaction history, earnings, and manage payout bank accounts — these pages previously showed an empty list or a "coming soon" placeholder.' },
         ],
-        bullets: [
-          'Transactions and Transaction Details now show real booking activity for a Basic account, across every delivery status, both COD and prepaid, Standard and Same-Day.',
-          'Earnings shows summary totals and a settlement history as money moves from pending to scheduled to deposited.',
-          'Payout Settings lets a Basic seller add, edit, remove, and set a primary payout bank account, confirmed with a one-time code — the same trusted pattern Business+ already used.',
+        howItWorks: [
+          { text: 'Transactions and Transaction Details show real activity across every delivery status, COD and prepaid, Standard and Same-Day.' },
+          { text: 'Earnings shows summary totals and a settlement history as money moves from pending to scheduled to deposited.' },
+          { text: 'Payout Settings lets a seller add, edit, remove, and set a primary payout bank account, confirmed with a one-time code — the same trusted pattern Business+ already used.' },
         ],
-        why: 'Brings Basic account holders the same visibility into their own money that Business+ accounts already had, using patterns sellers may already be familiar with rather than inventing a different experience. (Also double-checked so a Basic account’s transactions never appear mixed into Business+’s own consolidated views.)',
+        why: 'Brings Basic account holders the same visibility into their own money that Business+ accounts already had, using patterns sellers may already be familiar with.',
       },
     ],
   },
@@ -168,43 +378,47 @@ const CHANGELOG: ChangelogGroup[] = [
     entries: [
       {
         title: 'Same Day Delivery, reimagined',
+        tagline: 'One page, three ways in: register interest, book instantly, or go straight to bulk.',
+        icon: IconBolt,
+        iconColorClass: 'bg-amber-100 text-amber-600',
+        category: { label: 'Delivery', icon: IconBolt },
         accounts: ['basic'],
-        paragraphs: [
-          'The Same Day Delivery page for Basic accounts no longer offers just one "apply and wait" form — it now offers three distinct ways to get moving, depending on where you are.',
+        major: true,
+        whatChanged: [
+          { text: 'Replaced the single "apply and wait" page with three distinct ways to get a same-day shipment moving: Lead, Single, and Bulk.' },
         ],
-        bullets: [
-          'A switcher at the top lets you choose Lead, Single, or Bulk.',
-          'Lead: a short official sign-up form (matching GGX’s real published Same Day Delivery form field-for-field) to express interest and get the process started. It pre-fills what the app already knows about you — name, email, business name — and leaves a field blank rather than guessing at an answer that doesn’t clearly match.',
-          'Single: book one same-day delivery right now, using the same booking flow as a regular delivery, but locked to Same-Day only. Pickup times and the delivery estimate automatically respect the same-day cutoff, and an address outside the serviceable area blocks confirming with a clear explanation, rather than silently switching your booking to Standard delivery.',
-          'Bulk: skips straight to the Bulk Upload tool with Same-Day already selected, for sellers who are already uploading a batch.',
-          'Whichever mode you’re on only "sticks" while you stay inside the Same Day Delivery experience — leaving it, for any reason, always brings you back to Lead the next time you return.',
+        howItWorks: [
+          { label: 'Lead', text: 'a short official sign-up form matching GGX’s real published form, pre-filling what’s already known and leaving the rest blank rather than guessing.' },
+          { label: 'Single', text: 'book one same-day delivery right now — pickup times and delivery estimates respect the same-day cutoff, and an out-of-area address blocks confirming with a clear reason instead of silently switching to Standard.' },
+          { label: 'Bulk', text: 'jumps straight to Bulk Upload with Same-Day pre-selected.' },
+          { text: 'Whichever mode you’re on only sticks while you’re inside the Same Day Delivery experience — leaving it always resets to Lead.' },
         ],
-        why: 'Sellers reach Same Day Delivery at very different stages — some just want to register interest, some want to book one delivery immediately, some are already running a bulk upload — so one page now meets each of them where they are, instead of funneling everyone through the same generic form.',
+        why: 'Different sellers reach Same Day Delivery at different stages — some just want to register interest, some want to book immediately, some are already bulk uploading — so one page now meets each of them where they are.',
+        visual: <SddModeSwitcherVisual />,
       },
       {
         title: 'A new step-by-step Accordion booking option',
+        tagline: 'Color-coded sections and status icons give clearer feedback as you move through a booking.',
+        icon: IconPackage,
+        iconColorClass: 'bg-blue-100 text-blue-600',
+        category: { label: 'Booking', icon: IconPackage },
         accounts: ['basic'],
-        paragraphs: [
-          'Booking a delivery on mobile now offers a second way to move through the form: a single expandable Accordion, alongside the existing step-by-step wizard. The mobile booking form uses color-coded sections and status icons to give clearer visual feedback as you progress.',
+        major: true,
+        whatChanged: [
+          { text: 'Mobile booking now offers a second way to move through the form: one expandable Accordion, alongside the existing step wizard.' },
+          { text: 'Added color-coded sections and status icons for clearer progress feedback.' },
         ],
-        bullets: [
-          'Grey, outlined: a section you haven’t started yet (Pickup & Delivery, Item Details, or Review & Payment).',
-          'Solid blue: the section you’re currently working on.',
-          'Solid green with a checkmark: a section you’ve completed.',
-          'A pencil icon (instead of the usual arrow) on a collapsed, completed section signals it can still be reopened and edited.',
-          'Sections open in order — you can’t jump ahead to Review & Payment before Pickup & Delivery and Item Details are filled in.',
-          'Review & Payment never turns green on its own while you’re filling it in: it only reflects as genuinely complete once the booking is actually confirmed, since "done" for that step means the booking went through — not just that the fields are filled.',
-          'Once confirmed, the Accordion flow lands on the exact same success/confirmation screen the step wizard already used.',
+        howItWorks: [
+          { label: 'Grey, outlined', text: 'a section you haven’t started yet.' },
+          { label: 'Solid blue', text: 'the section you’re currently working on.' },
+          { label: 'Solid green with a checkmark', text: 'a section you’ve completed.' },
+          { text: 'A pencil icon (instead of an arrow) on a collapsed, completed section signals it can still be reopened and edited.' },
+          { text: 'Sections open in order — no jumping ahead to Review & Payment before the earlier steps are filled in.' },
+          { text: 'Review & Payment never turns green on its own — it only reflects as complete once the booking is actually confirmed.' },
         ],
-        subsections: [
-          {
-            heading: 'Mobile only, by design',
-            paragraphs: [
-              'This color-coded treatment is mobile-only — desktop keeps the existing wizard’s plain white cards. An earlier version tried the same colors on desktop too and reverted it, since the color-coding reads better on a phone, where you’re naturally looking at one section at a time, than on a wider desktop layout.',
-            ],
-          },
-        ],
-        why: 'These visual signifiers help a seller quickly recognize what’s already done, what needs attention right now, and when they’re clear to move on — some sellers find one guided, color-coded scroll easier to follow on a phone than swiping between separate wizard screens, so both options are now available.',
+        why: 'These signifiers help a seller instantly recognize what’s done, what needs attention right now, and when they’re clear to move on — some find one guided, color-coded scroll easier to follow on a phone than swiping between separate wizard screens.',
+        accountNote: 'This color-coded treatment is mobile-only — desktop keeps the existing wizard’s plain white cards, since it read better there with one section naturally in view at a time.',
+        visual: <AccordionStatusVisual />,
       },
     ],
   },
@@ -213,17 +427,23 @@ const CHANGELOG: ChangelogGroup[] = [
     entries: [
       {
         title: 'Basic Account home, redesigned',
+        tagline: 'A short profile quiz now reorders your shortcuts to match how you actually use GGX.',
+        icon: IconLayoutDashboard,
+        iconColorClass: 'bg-orange-100 text-orange-600',
+        category: { label: 'Dashboard', icon: IconLayoutDashboard },
         accounts: ['basic'],
-        paragraphs: [
-          'The Basic Account dashboard (the home page you land on after logging in) went through several rounds of reorganizing and personalizing, on both mobile and desktop.',
+        major: true,
+        whatChanged: [
+          { text: 'Reorganized the Basic dashboard home on both mobile and desktop, across several rounds of refinement.' },
+          { text: 'Added a short "Personalize your GGX experience" flow that reorders shortcuts to match a seller’s needs.' },
         ],
-        bullets: [
-          'A short profile flow — "Personalize your GGX experience" (what you mainly use GGX for, where you sell, roughly how many orders a day, what kind of delivery you need) — now reorders your shortcut tiles to surface what a seller like you is most likely to need first. It never hides anything: "View all services" always shows the complete, unfiltered list. You can skip it, and revisit it anytime from Settings; your answers and progress are remembered.',
-          'On mobile, the page now flows: welcome → any critical alerts → a compact promo carousel → your primary shortcuts → the personalize prompt (if you haven’t completed it yet) → secondary shortcuts → recent activity → announcements — reordered so your main actions aren’t pushed below promotions.',
-          'On desktop, a two-column layout keeps your main actions, shortcuts, and activity on the left, with the personalize prompt, promotions, alerts, and announcements in a right-hand rail; spacing and sizing were refined across several passes to look right from standard laptop screens up through very wide monitors.',
-          'The activity and recent-transactions section now reflects the account’s own real recent bookings, instead of placeholder content.',
+        howItWorks: [
+          { text: 'The flow asks what you mainly use GGX for, where you sell, roughly how many orders a day, and what delivery you need — it only reorders, never hides: "View all services" always shows everything.' },
+          { text: 'Mobile now flows: welcome → alerts → compact promo carousel → primary shortcuts → the personalize prompt → secondary shortcuts → activity → announcements.' },
+          { text: 'Desktop uses a two-column layout: main actions, shortcuts, and activity on the left; personalize/promotions/alerts/announcements in a right-hand rail.' },
         ],
-        why: 'Replaces a generic, one-size-fits-all dashboard with one that puts the services a particular seller is most likely to use front and center, while "View all" still keeps every tool within easy reach.',
+        why: 'Replaces a generic, one-size-fits-all dashboard with one that puts the services a particular seller is most likely to use front and center, while "View all" keeps everything else within easy reach.',
+        visual: <ShortcutReorderVisual />,
       },
     ],
   },
@@ -232,34 +452,24 @@ const CHANGELOG: ChangelogGroup[] = [
     entries: [
       {
         title: 'Introducing the GGX Basic Account',
+        tagline: 'A lighter, self-serve account type for individual sellers, with its own shell and booking flow.',
+        icon: IconDeviceMobile,
+        iconColorClass: 'bg-rose-100 text-rose-600',
+        category: { label: 'New Account Type', icon: IconDeviceMobile },
         accounts: ['basic'],
-        paragraphs: [
-          'GGX Corporate gained a new, self-serve "Basic" account type — a simplified experience built for individual sellers and small businesses, distinct from the bulk, operations-focused Business+ experience.',
+        major: true,
+        whatChanged: [
+          { label: 'New account type', text: 'added a self-serve "Basic" account for individual sellers and small businesses, distinct from the bulk/operations-focused Business+ experience.' },
+          { label: 'Booking flow', text: 'delivered the end-to-end single-delivery booking flow with a redesigned confirmation screen.' },
         ],
-        subsections: [
-          {
-            heading: 'Its own shell and navigation',
-            bullets: [
-              'A new "Basic Account" option appears on the Quick Login screen.',
-              'Basic gets its own dashboard shell — a dedicated sidebar on desktop, and a bottom navigation plus Account menu on mobile — separate from the Business+ layout, but reusing shared pages (Transactions, Bulk Upload, Support Tickets, Address Book, More Features, Notifications, Settings) wherever that makes sense, so improvements to those shared pages benefit both account types at once.',
-              'Business+-only features (Claims, SLA Alerts, Operations Requests, Billing, Payment Settings, Subaccounts, Users & Permissions, Analytics, Reports, API Access, Shopify) aren’t reachable from a Basic account even by direct link, and the same protection works in reverse for Basic-only pages.',
-            ],
-          },
-          {
-            heading: 'A redesigned single-delivery booking flow',
-            paragraphs: [
-              'The step-by-step flow for booking one delivery was rebuilt with clearer visuals end to end.',
-            ],
-            bullets: [
-              'Pickup and recipient addresses now appear together on one card with a simple route indicator — a blue pickup pin, a red recipient pin, and a connecting line — instead of two separate blocks.',
-              'Selected options (rider pickup vs. drop-off, pickup date, parcel size) now show a clear check badge, rather than relying on a subtle border color change alone.',
-              'The Review step leads with one clear pickup/estimated-delivery summary, followed by pickup & delivery details and item details, each with its own "Edit" link straight back to that step.',
-              'Booking Confirmation was rewritten into a proper success screen: a sample tracking number (clearly labeled as a demo, with a copy button), a summary of what was booked, and a plain-language note on how the shipping fee is being paid — due at pickup, due at delivery, or already paid — with any cash the recipient still owes for the goods themselves (COD) called out separately, so the two amounts are never confused.',
-              'Starting "Book another delivery" now always begins from a clean form — it no longer carries over details from whatever you booked last.',
-            ],
-          },
+        howItWorks: [
+          { text: 'Basic gets its own dashboard shell — sidebar on desktop, bottom nav + Account menu on mobile — reusing shared pages (Transactions, Bulk Upload, Support, Address Book, More Features, Notifications, Settings) wherever that makes sense.' },
+          { text: 'Business+-only features aren’t reachable from a Basic account even by direct link, and the same protection works in reverse.' },
+          { text: 'Pickup and recipient addresses appear together on one card with a route indicator (pickup pin, recipient pin, connecting line); selected options show a clear check badge.' },
+          { text: 'Booking Confirmation shows a sample tracking number (clearly marked as a demo), a booking summary, and a plain note on how the shipping fee is being paid — with any COD cash the recipient still owes called out separately, so the two are never confused.' },
         ],
         why: 'Individual and small-business sellers get an entry point built around their scale — a lighter shell and a booking flow that’s clear about what was booked and what’s owed — instead of the bulk-operations dashboard built for larger, multi-account businesses.',
+        visual: <AccountTypeVisual />,
       },
     ],
   },
@@ -282,61 +492,94 @@ function entryMatchesFilter(entry: ChangelogEntry, filter: FilterKey): boolean {
   return entry.accounts.includes('all') || entry.accounts.includes(filter);
 }
 
-function Bullets({ items }: { items: string[] }) {
+function ColumnHeader({ icon: Icon, label, colorClass }: { icon: IconType; label: string; colorClass: string }) {
   return (
-    <ul className="mt-3 space-y-2">
-      {items.map((item, i) => (
-        <li key={i} className="flex gap-2 text-sm text-gray-700">
-          <span className="mt-2 h-1 w-1 flex-shrink-0 rounded-full bg-gray-400" aria-hidden="true" />
-          <span>{item}</span>
+    <div className="mb-2 flex items-center gap-1.5">
+      <Icon className={cn('h-3.5 w-3.5', colorClass)} aria-hidden />
+      <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">{label}</span>
+    </div>
+  );
+}
+
+function BulletList({ items }: { items: Bullet[] }) {
+  return (
+    <ul className="space-y-1.5">
+      {items.map((b, i) => (
+        <li key={i} className="flex gap-2 text-sm leading-relaxed text-gray-700">
+          <span className="mt-[7px] h-1 w-1 flex-shrink-0 rounded-full bg-gray-400" aria-hidden />
+          <span>
+            {b.label && <strong className="font-semibold text-gray-900">{b.label}: </strong>}
+            {b.text}
+          </span>
         </li>
       ))}
     </ul>
   );
 }
 
-function EntryCard({ entry }: { entry: ChangelogEntry }) {
+function AccountDifferenceNote({ text }: { text: string }) {
   return (
-    <Card>
+    <div className="mt-5 flex gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+      <IconInfoCircle className="h-4 w-4 flex-shrink-0 text-amber-600" aria-hidden />
+      <p className="text-xs leading-relaxed text-amber-900">{text}</p>
+    </div>
+  );
+}
+
+function EntryCard({ entry }: { entry: ChangelogEntry }) {
+  const Icon = entry.icon;
+  const CategoryIcon = entry.category.icon;
+
+  return (
+    <Card className={cn(entry.major && 'ring-1 ring-primary/20')}>
       <CardContent className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <h3 className="text-lg font-semibold text-gray-900">{entry.title}</h3>
-          <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className={cn('flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl', entry.iconColorClass)}>
+              <Icon className="h-5 w-5" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-lg font-semibold leading-snug text-gray-900">{entry.title}</h3>
+              <p className="mt-0.5 text-sm text-gray-500">{entry.tagline}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {entry.major && (
+              <Badge variant="info" className="bg-primary/10 text-primary">
+                Major Update
+              </Badge>
+            )}
             {entry.accounts.map((tag) => (
               <Badge key={tag} variant={ACCOUNT_BADGE_VARIANT[tag]}>
                 {ACCOUNT_LABEL[tag]}
               </Badge>
             ))}
+            <Badge variant="outline" className="gap-1">
+              <CategoryIcon className="h-3 w-3" aria-hidden />
+              {entry.category.label}
+            </Badge>
           </div>
         </div>
 
-        {entry.paragraphs?.map((p, i) => (
-          <p key={i} className="mt-3 text-sm leading-relaxed text-gray-700">
-            {p}
-          </p>
-        ))}
-
-        {entry.bullets && <Bullets items={entry.bullets} />}
-
-        {entry.subsections?.map((sub, i) => (
-          <div key={i} className="mt-4 border-t border-gray-100 pt-4">
-            {sub.heading && (
-              <h4 className="text-sm font-semibold text-gray-800">{sub.heading}</h4>
-            )}
-            {sub.paragraphs?.map((p, j) => (
-              <p key={j} className="mt-2 text-sm leading-relaxed text-gray-700">
-                {p}
-              </p>
-            ))}
-            {sub.bullets && <Bullets items={sub.bullets} />}
+        <div className={cn('mt-5', entry.visual && 'flex flex-col gap-5 lg:flex-row lg:items-start')}>
+          <div className={cn('grid grid-cols-1 gap-5 sm:grid-cols-3', entry.visual && 'lg:min-w-0 lg:flex-1')}>
+            <div>
+              <ColumnHeader icon={IconSparkles} label="What changed" colorClass="text-blue-500" />
+              <BulletList items={entry.whatChanged} />
+            </div>
+            <div>
+              <ColumnHeader icon={IconSettings2} label="How it works" colorClass="text-violet-500" />
+              <BulletList items={entry.howItWorks} />
+            </div>
+            <div>
+              <ColumnHeader icon={IconTarget} label="Why we changed it" colorClass="text-emerald-500" />
+              <p className="text-sm leading-relaxed text-gray-700">{entry.why}</p>
+            </div>
           </div>
-        ))}
+          {entry.visual && <div className="w-full flex-shrink-0 lg:w-[260px]">{entry.visual}</div>}
+        </div>
 
-        {entry.why && (
-          <div className="mt-4 border-l-2 border-primary/30 pl-3">
-            <p className="text-sm leading-relaxed text-gray-600">{entry.why}</p>
-          </div>
-        )}
+        {entry.accountNote && <AccountDifferenceNote text={entry.accountNote} />}
       </CardContent>
     </Card>
   );
@@ -356,16 +599,19 @@ export function Changelog(): ReactNode {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+      <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6 lg:px-8">
         <div className="mb-8">
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-            <IconSparkles className="h-3.5 w-3.5" aria-hidden="true" />
-            Internal reference
+          <div className="mb-4 flex items-center gap-2">
+            <span className="text-lg font-extrabold tracking-tight text-gray-900">GGX</span>
+            <Badge variant="info" className="gap-1.5">
+              <IconSparkles className="h-3 w-3" aria-hidden />
+              Internal reference
+            </Badge>
           </div>
-          <h1 className="text-3xl font-bold text-gray-900">What&apos;s new in GGX</h1>
-          <p className="mt-2 text-gray-600">
-            A running summary of recent feature and UX changes across the GGX Corporate dashboard,
-            organized from most to least recent.
+          <h1 className="text-3xl font-bold text-gray-900 sm:text-4xl">What&apos;s new in GGX</h1>
+          <p className="mt-2 max-w-2xl text-gray-600">
+            A running summary of recent feature and UX changes, with highlights on what changed, how it
+            works, and why we made the update.
           </p>
         </div>
 
@@ -389,10 +635,10 @@ export function Changelog(): ReactNode {
           <div className="space-y-10">
             {groups.map((group) => (
               <section key={group.period}>
-                <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-gray-500">
+                <h2 className="mb-4 border-b border-gray-200 pb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
                   {group.period}
                 </h2>
-                <div className="space-y-4">
+                <div className="space-y-5">
                   {group.entries.map((entry) => (
                     <EntryCard key={entry.title} entry={entry} />
                   ))}
