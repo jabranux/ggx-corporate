@@ -281,6 +281,31 @@ function AccountTypeVisual() {
 
 const CHANGELOG: ChangelogGroup[] = [
   {
+    period: 'December 2, 2026',
+    entries: [
+      {
+        title: '"Own Packaging" option added to booking',
+        tagline: 'Already have your own box or mailer? Skip the preset sizes and price it by its real dimensions.',
+        icon: IconPackage,
+        iconColorClass: 'bg-teal-100 text-teal-600',
+        category: { label: 'Booking', icon: IconPackage },
+        accounts: ['basic'],
+        whatChanged: [
+          { text: 'Added "Own Packaging" to the booking flow’s packaging-size picker, alongside Small, Medium, Large, Box, and Oversized.' },
+          { text: 'Selecting it reveals Length/Width/Height/Weight fields and calculates the shipping fee from those real dimensions.' },
+        ],
+        howItWorks: [
+          { text: 'Own Packaging sits first in the same scrollable row as the preset sizes; Small Pouch stays the default for new bookings.' },
+          { label: 'Pricing', text: 'the same dimensional-weight formula already used for Business+’s bulk "Custom" parcel size — the higher of actual weight or volumetric weight (L × W × H ÷ 5000), at ₱35/kg.' },
+          { text: 'Confirm stays disabled until all four fields hold valid numbers.' },
+          { text: 'On desktop the four fields share one row; on mobile, Length/Width/Height sit in a row with Weight below.' },
+        ],
+        why: 'Some sellers already have their own box or mailer and don’t need — or want to pay for — a GGX pouch. This prices exactly what they’re shipping in, instead of forcing a guess at the closest preset size.',
+        accountNote: 'Lives today in Basic’s single-booking flow only — Business+ doesn’t have an equivalent single-item booking screen yet. Its bulk spreadsheet booking already offers a similar "Custom" parcel size with the same pricing formula.',
+      },
+    ],
+  },
+  {
     period: 'November 30, 2026',
     entries: [
       {
