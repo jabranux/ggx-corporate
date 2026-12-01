@@ -160,6 +160,36 @@ export function BookingItemDetailsSection({
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-1.5">Packaging size</label>
         <div className="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1">
+          {/* Own Packaging — first card in the same scrollable row, so the
+              row's native (unscrolled) start position shows it regardless of
+              which size is actually selected. Same card width/height/padding/
+              icon-chip/selection treatment as the predefined cards below;
+              only its inner content (name + NEW badge + helper line instead
+              of dims/weight-cap/price) differs. */}
+          <button
+            type="button"
+            aria-pressed={isOwnPackaging}
+            onClick={() => onPouchSizeChange('own')}
+            className={cn(
+              'relative flex-shrink-0 w-32 snap-start rounded-lg border-2 p-2.5 text-left transition-colors',
+              isOwnPackaging ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:bg-gray-50',
+            )}
+          >
+            {isOwnPackaging && (
+              <IconCircleCheckFilled className="absolute right-1.5 top-1.5 w-4 h-4 text-blue-600" aria-hidden="true" />
+            )}
+            <div className="mb-1.5 flex h-10 w-10 items-center justify-center rounded-md bg-gray-50">
+              <IconPackage className={cn('h-6 w-6', isOwnPackaging ? 'text-blue-600' : 'text-gray-400')} aria-hidden="true" />
+            </div>
+            <div className="flex flex-wrap items-center gap-1">
+              <p className={cn('text-sm font-semibold', isOwnPackaging ? 'text-blue-900' : 'text-gray-900')}>Own Packaging</p>
+              {SHOW_OWN_PACKAGING_NEW_BADGE && (
+                <Badge variant="info" className="px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wide">New</Badge>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-gray-500">Enter dimensions and weight</p>
+          </button>
+
           {BASIC_POUCH_SIZES.map((size) => {
             const selected = pouchSize === size.key;
             return (
@@ -187,38 +217,6 @@ export function BookingItemDetailsSection({
             );
           })}
         </div>
-
-        <div className="my-3 flex items-center gap-2" role="separator" aria-label="or">
-          <div className="h-px flex-1 bg-gray-200" />
-          <span className="text-xs font-medium text-gray-400">or</span>
-          <div className="h-px flex-1 bg-gray-200" />
-        </div>
-
-        <button
-          type="button"
-          aria-pressed={isOwnPackaging}
-          onClick={() => onPouchSizeChange('own')}
-          className={cn(
-            'relative flex w-full items-center gap-3 rounded-lg border-2 p-3 text-left transition-colors',
-            isOwnPackaging ? 'border-blue-500 bg-blue-50' : 'border-gray-200 hover:bg-gray-50',
-          )}
-        >
-          {isOwnPackaging && (
-            <IconCircleCheckFilled className="absolute right-2.5 top-2.5 w-4 h-4 text-blue-600" aria-hidden="true" />
-          )}
-          <div className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md bg-gray-50">
-            <IconPackage className={cn('h-6 w-6', isOwnPackaging ? 'text-blue-600' : 'text-gray-400')} aria-hidden="true" />
-          </div>
-          <div className="min-w-0 flex-1 pr-6">
-            <div className="flex items-center gap-1.5">
-              <span className={cn('text-sm font-semibold', isOwnPackaging ? 'text-blue-900' : 'text-gray-900')}>Own Packaging</span>
-              {SHOW_OWN_PACKAGING_NEW_BADGE && (
-                <Badge variant="info" className="px-1.5 py-0 text-[10px] font-semibold uppercase tracking-wide">New</Badge>
-              )}
-            </div>
-            <p className="text-xs text-gray-500">Enter dimensions and weight</p>
-          </div>
-        </button>
 
         {isOwnPackaging && (
           <div className="mt-3 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
