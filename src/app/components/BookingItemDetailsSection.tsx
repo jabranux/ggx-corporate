@@ -227,7 +227,10 @@ export function BookingItemDetailsSection({
 
         {isOwnPackaging && (
           <div className="mt-3 space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-3">
-            <div className="grid grid-cols-3 gap-2">
+            {/* 3 per row (Weight wraps to its own row, at the same 1/3 column
+                width) up to `lg:` — past that there's enough width to fit
+                all four dimension/weight fields on one row. */}
+            <div className="grid grid-cols-3 gap-2 lg:grid-cols-4">
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Length (cm)</label>
                 <Input
@@ -261,18 +264,17 @@ export function BookingItemDetailsSection({
                   placeholder="0"
                 />
               </div>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-gray-600 mb-1">Weight (kg)</label>
-              <Input
-                type="number"
-                min={0}
-                step="any"
-                value={ownPackagingDims.weightKg}
-                onChange={(e) => onOwnPackagingDimsChange({ ...ownPackagingDims, weightKg: e.target.value })}
-                placeholder="0"
-                className="max-w-[calc((100%-1rem)/3)]"
-              />
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Weight (kg)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={ownPackagingDims.weightKg}
+                  onChange={(e) => onOwnPackagingDimsChange({ ...ownPackagingDims, weightKg: e.target.value })}
+                  placeholder="0"
+                />
+              </div>
             </div>
             {ownPackagingFee !== null ? (
               <p className="text-xs font-semibold text-gray-700">Shipping fee: {fmtPHP(ownPackagingFee)}</p>
